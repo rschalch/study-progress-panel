@@ -4,7 +4,8 @@ import com.intellij.icons.AllIcons;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.actionSystem.ActionGroup;
-import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.ActionManager;
+import com.intellij.openapi.actionSystem.ActionToolbar;
 import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
@@ -77,13 +78,18 @@ final class ProgressPanel extends JPanel implements Disposable {
         super(new BorderLayout());
         this.project = project;
 
-        // No buttons here: the everyday actions are icons in the tool window title bar and the rare ones are in
-        // its three-dots menu (see titleActions() and gearActions()); the panel only shows where the data comes from.
-        JPanel top = new JPanel(new GridLayout(0, 1)); // one label per row; long paths get "..." instead of overflowing
-        top.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        // No buttons here: the actions are one IDE toolbar at the top left (see toolbarActions()); the panel only
+        // shows where the data comes from.
+        ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar("StudyProgressPanel", toolbarActions(), true);
+        toolbar.setTargetComponent(this);
+        JPanel labels = new JPanel(new GridLayout(0, 1)); // one label per row; long paths get "..." instead of overflowing
+        labels.setBorder(BorderFactory.createEmptyBorder(2, 10, 6, 10));
         detailLabel.setForeground(JBColor.GRAY);
-        top.add(sourceLabel);
-        top.add(detailLabel);
+        labels.add(sourceLabel);
+        labels.add(detailLabel);
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(toolbar.getComponent(), BorderLayout.NORTH);
+        top.add(labels, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -93,31 +99,31 @@ final class ProgressPanel extends JPanel implements Disposable {
     }
 
     /**
-     * The icons for the tool window title bar. Built with the IDE's own action class and icons, so no class of
-     * this plugin ends up inside the IDE's icon caches (see PanelIcon). The text is also the tooltip.
+     * The toolbar actions: three icons, then a gear drop-down with the rarely used ones. Built with the IDE's own
+     * action classes and icons, so no class of this plugin ends up inside the IDE's icon caches (see PanelIcon).
+     * The text of each action is also its tooltip.
      */
-    List<AnAction> titleActions() {
-        return List.of(
-                DumbAwareAction.create("Choose folder...", AllIcons.Nodes.Folder, e -> chooseFolder()),
-                DumbAwareAction.create("Reload", AllIcons.Actions.Refresh, e -> reload()),
-                DumbAwareAction.create("Help", AllIcons.Actions.Help, e -> new HelpDialog(project).show()));
-    }
-
-    /** The rarely used actions, added to the tool window's three-dots menu. */
-    ActionGroup gearActions() {
-        DefaultActionGroup group = new DefaultActionGroup();
-        group.add(DumbAwareAction.create("Subject map...", e -> chooseMap()));
-        group.add(DumbAwareAction.create("Clear map", e -> {
+    private ActionGroup toolbarActions() {
+        DefaultActionGroup more = new DefaultActionGroup("More", true);
+        more.getTemplatePresentation().setIcon(AllIcons.General.Gear);
+        more.add(DumbAwareAction.create("Subject map...", e -> chooseMap()));
+        more.add(DumbAwareAction.create("Clear map", e -> {
             props.unsetValue(KEY_MAP);
             reload();
         }));
-        group.addSeparator();
-        group.add(DumbAwareAction.create("Level rules...", e -> chooseRules()));
-        group.add(DumbAwareAction.create("Default rules", e -> {
+        more.addSeparator();
+        more.add(DumbAwareAction.create("Level rules...", e -> chooseRules()));
+        more.add(DumbAwareAction.create("Default rules", e -> {
             props.unsetValue(KEY_LEVELS);
             reload();
         }));
-        return group;
+
+        DefaultActionGroup bar = new DefaultActionGroup();
+        bar.add(DumbAwareAction.create("Choose folder...", AllIcons.Nodes.Folder, e -> chooseFolder()));
+        bar.add(DumbAwareAction.create("Reload", AllIcons.Actions.Refresh, e -> reload()));
+        bar.add(DumbAwareAction.create("Help", AllIcons.Actions.Help, e -> new HelpDialog(project).show()));
+        bar.add(more);
+        return bar;
     }
 
     /**
@@ -223,13 +229,18 @@ final class ProgressPanel extends JPanel implements Disposable {
     private void show(View view) {
         content.removeAll();
         if (view == null) {
-            content.add(text("Choose the folder with your study data to see your level and your counts. "
-                    + "The question-mark icon at the top right explains how to prepare the data."));
-            content.add(Box.createVerticalStrut(8));
+            // text on top, the button right under it (a BorderLayout keeps both at the top; a plain BoxLayout
+            // stretched the text and pushed the button to the bottom of the panel)
+            JPanel empty = new JPanel(new BorderLayout(0, 8));
+            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            empty.add(text("Choose the folder with your study data to see your level and your counts. "
+                    + "The question-mark icon at the top left explains how to prepare the data."), BorderLayout.NORTH);
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
             JButton choose = new JButton("Choose folder...");
-            choose.setAlignmentX(Component.LEFT_ALIGNMENT);
             choose.addActionListener(e -> chooseFolder());
-            content.add(choose);
+            row.add(choose);
+            empty.add(row, BorderLayout.CENTER);
+            content.add(empty);
         } else {
             Summary summary = view.summary();
             content.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
