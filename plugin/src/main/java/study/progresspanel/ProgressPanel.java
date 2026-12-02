@@ -25,6 +25,7 @@ import study.progresspanel.data.Contract;
 import study.progresspanel.data.DirectoryLoader;
 import study.progresspanel.data.LevelModel;
 import study.progresspanel.data.LevelReport;
+import study.progresspanel.data.PathModel;
 import study.progresspanel.data.ProgressRecord;
 import study.progresspanel.data.Summary;
 
@@ -66,7 +67,7 @@ final class ProgressPanel extends JPanel implements Disposable {
 
     /** Everything computed off the UI thread. */
     private record View(Summary summary, LevelModel.Config config, LevelModel.Placement overall,
-                        Map<String, LevelModel.Placement> bySubject, String note) {}
+                        Map<String, LevelModel.Placement> bySubject, String note, PathModel.Report path) {}
 
     private final Project project;
     private final PropertiesComponent props = PropertiesComponent.getInstance();
@@ -218,7 +219,8 @@ final class ProgressPanel extends JPanel implements Disposable {
             List<ProgressRecord> records = result.records();
             Summary summary = new Summary(records, result.errors());
             View view = new View(summary, config, LevelModel.place(records, config, FOCUS_OVERALL),
-                    LevelModel.placeBySubject(records, config, FOCUS_PER_SUBJECT), notes.toString().strip());
+                    LevelModel.placeBySubject(records, config, FOCUS_PER_SUBJECT), notes.toString().strip(),
+                    result.catalog().isEmpty() ? null : PathModel.compute(result.catalog(), records));
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (!disposed) {
                     show(view);
@@ -264,11 +266,19 @@ final class ProgressPanel extends JPanel implements Disposable {
             body.add(empty, BorderLayout.NORTH);
         } else {
             Summary summary = view.summary();
+            // With a plan of fixed questions (a catalog) the Path tab is the level; the older tabs count answers
+            // by a different rule and would show other numbers, so they only appear when there is no catalog.
+            boolean hasPath = view.path() != null;
             JPanel level = page();
             JPanel subjects = page();
-            addLevels(view, level, subjects);
             JPanel plan = page();
-            addPlan(view, plan);
+            JPanel path = page();
+            if (hasPath) {
+                addPath(view.path(), path);
+            } else {
+                addLevels(view, level, subjects);
+                addPlan(view, plan);
+            }
 
             JPanel counts = page();
             counts.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
@@ -297,9 +307,13 @@ final class ProgressPanel extends JPanel implements Disposable {
             }
 
             JBTabbedPane pane = new JBTabbedPane();
-            pane.addTab("Level", scrolled(level));
-            pane.addTab("Plan", scrolled(plan));
-            pane.addTab("Levels by subject", scrolled(subjects));
+            if (hasPath) {
+                pane.addTab("Path", scrolled(path));
+            } else {
+                pane.addTab("Level", scrolled(level));
+                pane.addTab("Plan", scrolled(plan));
+                pane.addTab("Levels by subject", scrolled(subjects));
+            }
             pane.addTab("Counts", scrolled(counts));
             pane.addTab("By month", scrolled(months));
             if (notes.length() > 0) {
@@ -317,6 +331,71 @@ final class ProgressPanel extends JPanel implements Disposable {
         }
         body.revalidate();
         body.repaint();
+    }
+
+    // ---------- path to Specialist ----------
+
+    private static String shorten(String text, int max) {
+        return text.length() <= max ? text : text.substring(0, max - 1).strip() + "\u2026";
+    }
+
+    private void addPath(PathModel.Report report, JPanel page) {
+        JBLabel headline = new JBLabel(report.overallLevel() == null
+                ? "No level yet" : "Level: " + LevelReport.name(report.overallLevel()));
+        headline.setFont(headline.getFont().deriveFont(Font.BOLD, headline.getFont().getSize2D() + 4));
+        headline.setAlignmentX(Component.LEFT_ALIGNMENT);
+        headline.setBorder(BorderFactory.createEmptyBorder(6, 0, 4, 0));
+        page.add(headline);
+
+        int next = report.overallLevel() == null ? 0 : LevelModel.TIERS.indexOf(report.overallLevel()) + 1;
+        StringBuilder summary = new StringBuilder(report.done() + " of " + report.slots() + " questions of the plan are done. ");
+        if (next < LevelModel.TIERS.size()) {
+            int missing = 0;
+            for (PathModel.SubjectRow row : report.rows()) {
+                PathModel.Cell cell = row.cells().get(next);
+                missing += cell.total() - cell.done();
+            }
+            summary.append("To reach ").append(LevelReport.name(LevelModel.TIERS.get(next))).append(": ")
+                    .append(missing).append(" more questions answered right, across the subjects.");
+        } else {
+            summary.append("Every question of every subject is done.");
+        }
+        page.add(text(summary.toString()));
+        page.add(Box.createVerticalStrut(4));
+        page.add(text("Each cell is the questions answered right out of the fixed questions of that level. A question counts "
+                + "when its latest attempt is right or right with note. The overall level is the lowest level that every "
+                + "subject has completed. This is a count of answers, not a grade."));
+
+        List<Object[]> rows = new ArrayList<>();
+        for (PathModel.SubjectRow row : report.rows()) {
+            Object[] line = new Object[7];
+            line[0] = row.subject();
+            for (int i = 0; i < row.cells().size() && i < 4; i++) {
+                PathModel.Cell cell = row.cells().get(i);
+                line[i + 1] = cell.done() + "/" + cell.total();
+            }
+            line[5] = row.level() == null ? "-" : LevelReport.name(row.level());
+            line[6] = row.working() == null ? "-" : LevelReport.name(row.working());
+            rows.add(line);
+        }
+        page.add(block("Questions answered right, by subject and level", tableBlock(plainTable(
+                new String[]{"subject", "Junior", "Mid-Senior", "Senior", "Specialist", "level", "working on"}, rows))));
+
+        List<Object[]> open = new ArrayList<>();
+        for (PathModel.OpenQuestion question : report.open()) {
+            if (open.size() >= 25) {
+                break;
+            }
+            open.add(new Object[]{question.subject(), LevelReport.name(question.tier()), question.result(),
+                    question.id() + "  " + shorten(question.question(), 90)});
+        }
+        if (open.isEmpty()) {
+            page.add(Box.createVerticalStrut(8));
+            page.add(text("No question to redo at the level each subject is working on."));
+        } else {
+            page.add(block("To redo: asked, the latest attempt did not pass (level being worked on)", tableBlock(plainTable(
+                    new String[]{"subject", "level", "result", "question"}, open))));
+        }
     }
 
     // ---------- levels ----------

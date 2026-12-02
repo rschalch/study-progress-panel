@@ -131,3 +131,16 @@ Markdown:
     python3 -m progress_data <your-folder> --html report.html
 
 The command prints how many records it found and lists unreadable files and unmapped result words.
+
+## Plan of fixed questions (catalog)
+
+A Markdown table with the columns `Nº`, `ID`, `Nível` (level) and `Matéria` (subject) is a **catalog**: each row is one fixed question of a plan. `Pergunta` (question text) and `Refeitas` (IDs of later tries at the same question, comma separated, the last is the latest) are optional. A catalog has no result column, so it is never read as answers; it is also still a level file (ID to level).
+
+When the folder has a catalog the panel shows a **Path** tab, computed like this:
+
+- Answers are matched to a catalog row by `ID`. The latest attempt is the last of the row's `ID` and its `Refeitas` that has an answer in the folder; if an ID appears twice in the data, the last one read wins.
+- A question counts when that attempt is `right` or `right_with_note`. `partial`, `wrong`, `forgot` and `unknown` do not count. Answers whose ID is not in the catalog (for example step-back questions) add nothing.
+- A subject completes a level when every question of that level counts and every level below it is complete (a level with no rows is not complete). The overall level is the lowest level that every subject completed.
+- The tabs Level, Plan and Levels by subject, which count answers by a different rule, are shown only when there is no catalog.
+
+`PathCli <folder>` (class `study.progresspanel.data.PathCli`) prints the same numbers as text.

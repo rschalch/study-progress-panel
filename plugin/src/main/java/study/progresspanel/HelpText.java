@@ -44,7 +44,7 @@ public final class HelpText {
          .append("<tr><td><b>Default rules</b></td><td>Gear menu. Go back to the built-in level rules.</td></tr></table>");
 
         h.append("<h3>Reading the panel</h3>")
-         .append("<p>The panel has tabs: <b>Level</b> (your level in general and what to work on), <b>Plan</b> (the way from Junior to Specialist: how many more right answers each level needs), <b>Levels by subject</b>, ")
+         .append("<p>The panel has tabs: <b>Path</b> (only when the folder has a plan of fixed questions, see below: your level and what is done in each subject), <b>Level</b> (your level in general and what to work on), <b>Plan</b> (the way from Junior to Specialist: how many more right answers each level needs), <b>Levels by subject</b>, ")
          .append("<b>Counts</b> (the tables <b>Overall</b> and <b>By subject</b>), <b>By month</b> (only rows that have a date) ")
          .append("and, only when there is something to tell you, <b>Notes</b>. The panel stays on the tab you were reading when you reload. ")
          .append("In the count tables, each row shows the number of answers (<code>n</code>), the count of each result, and a coloured bar with the same proportions.</p><ul>")
@@ -92,7 +92,14 @@ public final class HelpText {
          .append("about how many more right answers would be enough, and the questions to work on (wrong, forgotten or partly right), ")
          .append("starting with the next level.</p>")
          .append("<p>To change the rules, write a JSON file such as <code>{\"pass_score\": 0.8, \"min_answers_per_tier\": 3}</code> ")
-         .append("and pick it with <b>Level rules...</b>.</p>");
+         .append("and pick it with <b>Level rules...</b>.</p>")
+         .append("<p><b>Path (a plan of fixed questions).</b> If a Markdown file in the folder holds a table with the columns ")
+         .append("<code>Nº</code>, <code>ID</code>, <code>Nível</code> and <code>Matéria</code> (and optionally <code>Pergunta</code> ")
+         .append("and <code>Refeitas</code>, the IDs that redo the same question, the last one is the latest), each row is one fixed question. ")
+         .append("The panel then shows a <b>Path</b> tab instead of Level, Plan and Levels by subject: for each subject and level, how many ")
+         .append("of its questions are answered right (the latest attempt must be right or right with note). A level is complete when all its ")
+         .append("questions count in a subject, and the overall level is the lowest level that every subject completed. ")
+         .append("Answers are matched to the plan by ID; questions that are not in the plan add nothing.</p>");
 
         h.append("<h3>Good to know</h3><ul>")
          .append("<li>A date must look like <code>2026-12-01</code> (an Excel date cell also works). Other text is ignored, ")

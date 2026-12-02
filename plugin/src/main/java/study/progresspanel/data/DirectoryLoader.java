@@ -14,7 +14,12 @@ import java.util.stream.Stream;
 public final class DirectoryLoader {
     private DirectoryLoader() {}
 
-    public record Result(List<ProgressRecord> records, List<String> errors) {}
+    /** catalog: the slots of every plan of fixed questions found (see Catalog); empty when there is none. */
+    public record Result(List<ProgressRecord> records, List<String> errors, List<Catalog.Slot> catalog) {
+        public Result(List<ProgressRecord> records, List<String> errors) {
+            this(records, errors, List.of());
+        }
+    }
 
     private interface Reader {
         List<ProgressRecord> read(Path path) throws Exception;
@@ -32,6 +37,7 @@ public final class DirectoryLoader {
         List<ProgressRecord> records = new ArrayList<>();
         List<String> errors = new ArrayList<>();
         Map<String, String> levelsById = new java.util.HashMap<>();
+        List<Catalog.Slot> catalog = new ArrayList<>();
         if (root == null || !Files.isDirectory(root)) {
             errors.add("not a directory: " + root);
             return new Result(records, errors);
@@ -74,6 +80,9 @@ public final class DirectoryLoader {
                     records.add(shown == null ? record : record.withSubject(shown));
                 }
                 levelsById.putAll(readLevels(path, suffix));
+                if (suffix.equals(".md") || suffix.equals(".markdown")) {
+                    catalog.addAll(Catalog.markdown(path));
+                }
             } catch (Exception e) {
                 errors.add(path + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
             }
@@ -86,7 +95,7 @@ public final class DirectoryLoader {
                 records.set(i, record.withLevel(level));
             }
         }
-        return new Result(records, errors);
+        return new Result(records, errors, catalog);
     }
 
     /** id -> level from a level file (see Readers.collectLevels); only tables can hold one. */
