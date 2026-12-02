@@ -31,6 +31,7 @@ public final class DirectoryLoader {
     public static Result load(Path root, Map<String, String> subjectMap) {
         List<ProgressRecord> records = new ArrayList<>();
         List<String> errors = new ArrayList<>();
+        Map<String, String> levelsById = new java.util.HashMap<>();
         if (root == null || !Files.isDirectory(root)) {
             errors.add("not a directory: " + root);
             return new Result(records, errors);
@@ -72,11 +73,30 @@ public final class DirectoryLoader {
                     String shown = lookup.get(record.subject().toLowerCase(Locale.ROOT));
                     records.add(shown == null ? record : record.withSubject(shown));
                 }
+                levelsById.putAll(readLevels(path, suffix));
             } catch (Exception e) {
                 errors.add(path + ": " + e.getClass().getSimpleName() + ": " + e.getMessage());
             }
         }
+        // A level file gives the level to answers that have none of their own (the answer's own level column wins).
+        for (int i = 0; i < records.size(); i++) {
+            ProgressRecord record = records.get(i);
+            String level = levelsById.get(record.id());
+            if (record.level().isEmpty() && !record.id().isEmpty() && level != null) {
+                records.set(i, record.withLevel(level));
+            }
+        }
         return new Result(records, errors);
+    }
+
+    /** id -> level from a level file (see Readers.collectLevels); only tables can hold one. */
+    private static Map<String, String> readLevels(Path path, String suffix) throws IOException {
+        return switch (suffix) {
+            case ".md", ".markdown" -> Readers.markdownLevels(path);
+            case ".csv" -> Readers.csvLevels(path);
+            case ".tsv" -> Readers.tsvLevels(path);
+            default -> Map.of();
+        };
     }
 
     /** Reads a subject map file: a JSON object {"name in files": "name to show"}. */

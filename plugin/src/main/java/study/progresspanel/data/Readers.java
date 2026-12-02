@@ -148,9 +148,11 @@ public final class Readers {
         return any;
     }
 
-    public static List<ProgressRecord> markdown(Path path) throws IOException {
-        List<ProgressRecord> records = new ArrayList<>();
-        List<String> lines = readUtf8(path).lines().toList();
+    /** One markdown table: the heading above it, its header cells and its body rows. */
+    record Table(String section, List<String> headers, List<List<String>> rows) {}
+
+    static List<Table> markdownTables(List<String> lines) {
+        List<Table> tables = new ArrayList<>();
         String section = "";
         int i = 0;
         while (i < lines.size()) {
@@ -161,25 +163,85 @@ public final class Readers {
                     && lines.get(i + 1).stripLeading().startsWith("|")) {
                 List<String> headers = splitRow(line);
                 if (isSeparator(splitRow(lines.get(i + 1)))) {
-                    Map<String, Integer> fields = fieldMap(headers);
                     i += 2;
-                    String subject = section.contains(SPOT) ? section.substring(section.indexOf(SPOT) + 1).strip() : "";
+                    List<List<String>> rows = new ArrayList<>();
                     while (i < lines.size() && lines.get(i).stripLeading().startsWith("|")) {
-                        if (hasRequired(fields)) {
-                            ProgressRecord record = makeRecord(pick(fields, splitRow(lines.get(i))), section,
-                                    path.toString(), subject);
-                            if (record != null) {
-                                records.add(record);
-                            }
-                        }
+                        rows.add(splitRow(lines.get(i)));
                         i++;
                     }
+                    tables.add(new Table(section, headers, rows));
                     continue;
                 }
             }
             i++;
         }
+        return tables;
+    }
+
+    public static List<ProgressRecord> markdown(Path path) throws IOException {
+        List<ProgressRecord> records = new ArrayList<>();
+        for (Table table : markdownTables(readUtf8(path).lines().toList())) {
+            Map<String, Integer> fields = fieldMap(table.headers());
+            if (!hasRequired(fields)) {
+                continue;
+            }
+            String section = table.section();
+            String subject = section.contains(SPOT) ? section.substring(section.indexOf(SPOT) + 1).strip() : "";
+            for (List<String> cells : table.rows()) {
+                ProgressRecord record = makeRecord(pick(fields, cells), section, path.toString(), subject);
+                if (record != null) {
+                    records.add(record);
+                }
+            }
+        }
         return records;
+    }
+
+    // ---------- level files ----------
+
+    /**
+     * A level file maps a question ID to its difficulty, so answers that carry no level of their own can be placed
+     * without rewriting the file that holds them. It is a table with an id column and a level column and NO result
+     * column (a table with a result column is a list of answers, never a level file). Unknown level words are
+     * ignored, not guessed.
+     */
+    private static void collectLevels(Map<String, Integer> fields, List<List<String>> rows, Map<String, String> into) {
+        if (hasRequired(fields) || !fields.containsKey("id") || !fields.containsKey("level")) {
+            return;
+        }
+        for (List<String> cells : rows) {
+            Map<String, Object> values = pick(fields, cells);
+            String id = clean(values.get("id"));
+            String level = Contract.normalizeLevel(clean(values.get("level")));
+            if (!id.isEmpty() && !level.isEmpty()) {
+                into.put(id, level);
+            }
+        }
+    }
+
+    public static Map<String, String> markdownLevels(Path path) throws IOException {
+        Map<String, String> levels = new LinkedHashMap<>();
+        for (Table table : markdownTables(readUtf8(path).lines().toList())) {
+            collectLevels(fieldMap(table.headers()), table.rows(), levels);
+        }
+        return levels;
+    }
+
+    private static Map<String, String> delimitedLevels(Path path, char delimiter) throws IOException {
+        Map<String, String> levels = new LinkedHashMap<>();
+        List<List<String>> rows = parseDelimited(readUtf8(path), delimiter);
+        if (!rows.isEmpty()) {
+            collectLevels(fieldMap(rows.get(0)), rows.subList(1, rows.size()), levels);
+        }
+        return levels;
+    }
+
+    public static Map<String, String> csvLevels(Path path) throws IOException {
+        return delimitedLevels(path, ',');
+    }
+
+    public static Map<String, String> tsvLevels(Path path) throws IOException {
+        return delimitedLevels(path, '\t');
     }
 
     // ---------- CSV and TSV ----------

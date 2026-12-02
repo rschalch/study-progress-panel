@@ -60,6 +60,22 @@ should count needs a `level` value: `junior`, `mid-senior`, `senior` or `special
 Rows with no level, or with a word not in this list, are still counted in the result tables but never used to place a level.
 Nothing is guessed.
 
+**A separate level file.** If the files that hold your answers have no level column and you do not want to edit them,
+keep the levels in another file in the same folder: a table with an `id` column and a `level` column and **no** result
+column (a table that has a result column is a list of answers, never a level file). Markdown tables, CSV and TSV work.
+The panel matches the file to your answers by `id`:
+
+```
+| ID | Level  | Why                   |
+|----|--------|-----------------------|
+| D1 | junior | basic idea            |
+| H-P5 | senior | connection pool failure |
+```
+
+A level written on the answer itself wins over the file. Each `id` must be unique in the folder (if two answers share an
+`id`, both get the same level). An `id` that is not in the file stays without a level, and a level word the panel does not
+recognise is ignored, not guessed.
+
 **Default rules**
 
 - Each answer gives points: `right` 1, `right_with_note` 0.75, `partial` 0.5, `forgot` 0.25, `wrong` 0.
@@ -72,7 +88,7 @@ Nothing is guessed.
 you still need, about how many more right answers would be enough, and the questions you got wrong, forgot or answered
 partly (the `missing` text is shown when your data has it), starting with the next level.
 
-**Change the rules** with a small JSON file (button "Level rules..." in the panel). Every key is optional:
+**Change the rules** with a small JSON file ("Level rules..." in the gear menu of the panel). Every key is optional:
 
     {"pass_score": 0.8, "min_answers_per_tier": 3, "points": {"partial": 0.4}}
 

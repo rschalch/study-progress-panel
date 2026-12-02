@@ -7,4 +7,8 @@ public record ProgressRecord(String subject, String section, String id, String d
     public ProgressRecord withSubject(String newSubject) {
         return new ProgressRecord(newSubject, section, id, date, question, resultRaw, result, answer, missing, source, level);
     }
+
+    public ProgressRecord withLevel(String newLevel) {
+        return new ProgressRecord(subject, section, id, date, question, resultRaw, result, answer, missing, source, newLevel);
+    }
 }
