@@ -18,6 +18,7 @@ import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.JBColor;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBScrollPane;
+import com.intellij.ui.components.JBTabbedPane;
 import com.intellij.ui.components.JBTextArea;
 import com.intellij.ui.table.JBTable;
 import study.progresspanel.data.Contract;
@@ -71,7 +72,8 @@ final class ProgressPanel extends JPanel implements Disposable {
     private final PropertiesComponent props = PropertiesComponent.getInstance();
     private final JBLabel sourceLabel = new JBLabel();
     private final JBLabel detailLabel = new JBLabel();
-    private final JPanel content = new JPanel();
+    private final JPanel body = new JPanel(new BorderLayout());
+    private JBTabbedPane tabs;
     private volatile boolean disposed;
 
     ProgressPanel(Project project) {
@@ -92,9 +94,7 @@ final class ProgressPanel extends JPanel implements Disposable {
         top.add(labels, BorderLayout.CENTER);
         add(top, BorderLayout.NORTH);
 
-        content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
-        content.setBorder(BorderFactory.createEmptyBorder(4, 10, 10, 10));
-        add(new JBScrollPane(content), BorderLayout.CENTER);
+        add(body, BorderLayout.CENTER);
         reload();
     }
 
@@ -139,7 +139,8 @@ final class ProgressPanel extends JPanel implements Disposable {
             if (owner != null && SwingUtilities.isDescendingFrom(owner, this)) {
                 focus.clearFocusOwner();
             }
-            content.removeAll();
+            body.removeAll();
+            tabs = null;
             removeAll();
         };
         if (SwingUtilities.isEventDispatchThread()) {
@@ -226,13 +227,29 @@ final class ProgressPanel extends JPanel implements Disposable {
         });
     }
 
+    /** An empty page: a vertical stack with some air around it. */
+    private static JPanel page() {
+        JPanel page = new JPanel();
+        page.setLayout(new BoxLayout(page, BoxLayout.Y_AXIS));
+        page.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
+        return page;
+    }
+
+    private static JComponent scrolled(JPanel page) {
+        JBScrollPane scroll = new JBScrollPane(page);
+        scroll.setBorder(BorderFactory.createEmptyBorder());
+        return scroll;
+    }
+
     private void show(View view) {
-        content.removeAll();
+        String selected = tabs == null || tabs.getSelectedIndex() < 0 ? null : tabs.getTitleAt(tabs.getSelectedIndex());
+        body.removeAll();
+        tabs = null;
         if (view == null) {
             // text on top, the button right under it (a BorderLayout keeps both at the top; a plain BoxLayout
             // stretched the text and pushed the button to the bottom of the panel)
             JPanel empty = new JPanel(new BorderLayout(0, 8));
-            empty.setAlignmentX(Component.LEFT_ALIGNMENT);
+            empty.setBorder(BorderFactory.createEmptyBorder(8, 10, 10, 10));
             empty.add(text("Choose the folder with your study data to see your level and your counts. "
                     + "The question-mark icon at the top left explains how to prepare the data."), BorderLayout.NORTH);
             JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
@@ -240,23 +257,31 @@ final class ProgressPanel extends JPanel implements Disposable {
             choose.addActionListener(e -> chooseFolder());
             row.add(choose);
             empty.add(row, BorderLayout.CENTER);
-            content.add(empty);
+            body.add(empty, BorderLayout.NORTH);
         } else {
             Summary summary = view.summary();
-            content.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
+            JPanel level = page();
+            JPanel subjects = page();
+            addLevels(view, level, subjects);
+
+            JPanel counts = page();
+            counts.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
                     + "the official score comes only from a measurement session."));
-            content.add(Box.createVerticalStrut(6));
-            addLevels(view);
-            content.add(legend());
-            content.add(block("Overall", tableBlock(table("", Map.of("all subjects", summary.overall)))));
-            content.add(block("By subject", tableBlock(table("subject", summary.bySubject))));
-            content.add(block("By month (dated answers only)", tableBlock(table("month", summary.byMonth))));
+            counts.add(Box.createVerticalStrut(6));
+            counts.add(legend());
+            counts.add(block("Overall", tableBlock(table("", Map.of("all subjects", summary.overall)))));
+            counts.add(block("By subject", tableBlock(table("subject", summary.bySubject))));
+
+            JPanel months = page();
+            months.add(block("By month (dated answers only)", tableBlock(table("month", summary.byMonth))));
+            if (summary.undatedRecords > 0) {
+                months.add(Box.createVerticalStrut(8));
+                months.add(text(summary.undatedRecords + " answers have no date and are left out of this table."));
+            }
+
             StringBuilder notes = new StringBuilder();
             if (!view.note().isEmpty()) {
                 notes.append(view.note()).append('\n');
-            }
-            if (summary.undatedRecords > 0) {
-                notes.append(summary.undatedRecords).append(" answers have no date and are left out of the monthly table.\n");
             }
             if (!summary.unmappedResults.isEmpty()) {
                 notes.append("Results not mapped (counted as unknown): ").append(String.join(", ", summary.unmappedResults.keySet())).append('\n');
@@ -264,18 +289,32 @@ final class ProgressPanel extends JPanel implements Disposable {
             for (String error : summary.errors) {
                 notes.append("Could not read: ").append(error).append('\n');
             }
+
+            JBTabbedPane pane = new JBTabbedPane();
+            pane.addTab("Level", scrolled(level));
+            pane.addTab("Levels by subject", scrolled(subjects));
+            pane.addTab("Counts", scrolled(counts));
+            pane.addTab("By month", scrolled(months));
             if (notes.length() > 0) {
-                content.add(Box.createVerticalStrut(8));
-                content.add(text(notes.toString().strip()));
+                JPanel notesPage = page();
+                notesPage.add(text(notes.toString().strip()));
+                pane.addTab("Notes", scrolled(notesPage));
             }
+            for (int i = 0; i < pane.getTabCount(); i++) { // stay on the tab the user was reading
+                if (pane.getTitleAt(i).equals(selected)) {
+                    pane.setSelectedIndex(i);
+                }
+            }
+            tabs = pane;
+            body.add(pane, BorderLayout.CENTER);
         }
-        content.revalidate();
-        content.repaint();
+        body.revalidate();
+        body.repaint();
     }
 
     // ---------- levels ----------
 
-    private void addLevels(View view) {
+    private void addLevels(View view, JPanel level, JPanel subjects) {
         LevelModel.Placement overall = view.overall();
         LevelModel.Config config = view.config();
 
@@ -283,8 +322,8 @@ final class ProgressPanel extends JPanel implements Disposable {
         headline.setFont(headline.getFont().deriveFont(Font.BOLD, headline.getFont().getSize2D() + 4));
         headline.setAlignmentX(Component.LEFT_ALIGNMENT);
         headline.setBorder(BorderFactory.createEmptyBorder(6, 0, 4, 0));
-        content.add(headline);
-        content.add(text("Estimate from the answers in the folder, not an official assessment. " + config.describe()));
+        level.add(headline);
+        level.add(text("Estimate from the answers in the folder, not an official assessment. " + config.describe()));
 
         List<Object[]> ladder = new ArrayList<>();
         int reached = overall.level() == null ? -1 : LevelModel.TIERS.indexOf(overall.level());
@@ -303,19 +342,19 @@ final class ProgressPanel extends JPanel implements Disposable {
             ladder.add(new Object[]{LevelReport.name(tier.tier()), tier.answers(),
                     tier.answers() == 0 ? "-" : percent(tier.score()), status});
         }
-        content.add(block("Levels (general)", tableBlock(plainTable(new String[]{"level", "answers", "score", "status"}, ladder))));
+        level.add(block("Levels (general)", tableBlock(plainTable(new String[]{"level", "answers", "score", "status"}, ladder))));
 
         List<String> steps = LevelReport.nextSteps(overall, config);
         if (!steps.isEmpty()) {
-            content.add(text(String.join("\n", steps)));
+            level.add(text(String.join("\n", steps)));
         }
         if (!overall.weakPoints().isEmpty()) {
             StringBuilder focus = new StringBuilder("What to work on first (general):");
             for (LevelModel.WeakPoint point : overall.weakPoints()) {
                 focus.append("\n- ").append(LevelReport.weakPoint(point, true));
             }
-            content.add(Box.createVerticalStrut(6));
-            content.add(text(focus.toString()));
+            level.add(Box.createVerticalStrut(6));
+            level.add(text(focus.toString()));
         }
 
         List<Object[]> rows = new ArrayList<>();
@@ -332,10 +371,10 @@ final class ProgressPanel extends JPanel implements Disposable {
                 }
             }
         }
-        content.add(block("Levels by subject", tableBlock(plainTable(new String[]{"subject", "level", "next level", "what is missing"}, rows))));
+        subjects.add(block("Levels by subject", tableBlock(plainTable(new String[]{"subject", "level", "next level", "what is missing"}, rows))));
         if (bySubjectFocus.length() > 0) {
-            content.add(Box.createVerticalStrut(6));
-            content.add(text("What to work on, by subject:\n" + bySubjectFocus));
+            subjects.add(Box.createVerticalStrut(6));
+            subjects.add(text("What to work on, by subject:\n" + bySubjectFocus));
         }
     }
 
