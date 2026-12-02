@@ -28,7 +28,6 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.SwingUtilities;
-import javax.swing.ToolTipManager;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
@@ -73,17 +72,17 @@ final class ProgressPanel extends JPanel implements Disposable {
         this.project = project;
 
         JPanel data = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        data.add(button("Choose folder...", "Pick the folder with your study data (subfolders are read too)", this::chooseFolder));
-        data.add(button("Subject map...", "Pick a JSON file that merges subject names, e.g. {\"python basics\": \"Python\"}", this::chooseMap));
-        data.add(button("Clear map", "Stop using the subject map", () -> {
+        data.add(button("Choose folder...", this::chooseFolder));
+        data.add(button("Subject map...", this::chooseMap));
+        data.add(button("Clear map", () -> {
             props.unsetValue(KEY_MAP);
             reload();
         }));
-        data.add(button("Reload", "Read the folder again", this::reload));
-        data.add(button("Help", "How to use this panel and how to prepare your data", () -> new HelpDialog(project).show()));
+        data.add(button("Reload", this::reload));
+        data.add(button("Help", () -> new HelpDialog(project).show()));
         JPanel rules = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        rules.add(button("Level rules...", "Pick a JSON file that changes the level rules (pass score, minimum answers, points)", this::chooseRules));
-        rules.add(button("Default rules", "Go back to the built-in level rules", () -> {
+        rules.add(button("Level rules...", this::chooseRules));
+        rules.add(button("Default rules", () -> {
             props.unsetValue(KEY_LEVELS);
             reload();
         }));
@@ -104,9 +103,10 @@ final class ProgressPanel extends JPanel implements Disposable {
         reload();
     }
 
-    private JButton button(String text, String tooltip, Runnable action) {
+    // No tooltips on purpose: the IDE's tooltip handler kept pointing at a hovered button after the plugin was
+    // updated, so the old plugin could not be unloaded. The Help window explains every button instead.
+    private JButton button(String text, Runnable action) {
         JButton button = new JButton(text);
-        button.setToolTipText(tooltip);
         button.addActionListener(e -> action.run());
         buttons.add(button);
         return button;
@@ -126,8 +126,6 @@ final class ProgressPanel extends JPanel implements Disposable {
                 focus.clearFocusOwner();
             }
             for (JButton button : buttons) {
-                button.setToolTipText(null);
-                ToolTipManager.sharedInstance().unregisterComponent(button);
                 for (ActionListener listener : button.getActionListeners()) {
                     button.removeActionListener(listener);
                 }

@@ -3,8 +3,8 @@
      The url must be HTTPS. -->
 <plugins>
   <plugin id="study.progresspanel"
-          url="https://raw.githubusercontent.com/rschalch/study-progress-panel/main/dist/study-progress-panel-0.2.2.zip"
-          version="0.2.2">
+          url="https://raw.githubusercontent.com/rschalch/study-progress-panel/main/dist/study-progress-panel-0.2.3.zip"
+          version="0.2.3">
     <idea-version since-build="263"/>
     <name>Study Progress Panel</name>
     <description>Shows study progress (counts by subject and over time) read from any folder.</description>
