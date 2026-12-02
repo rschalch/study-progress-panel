@@ -236,7 +236,11 @@ final class ProgressPanel extends JPanel implements Disposable {
     }
 
     private static JComponent scrolled(JPanel page) {
-        JBScrollPane scroll = new JBScrollPane(page);
+        // The page sits at the top of a wrapper: a short page must keep its natural height instead of being stretched
+        // over the whole tab (BoxLayout would spread the extra height between the text blocks).
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(page, BorderLayout.NORTH);
+        JBScrollPane scroll = new JBScrollPane(top);
         scroll.setBorder(BorderFactory.createEmptyBorder());
         return scroll;
     }
