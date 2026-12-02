@@ -1,14 +1,20 @@
 package study.progresspanel;
 
+import com.intellij.icons.AllIcons;
 import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.Disposable;
+import com.intellij.openapi.actionSystem.ActionGroup;
+import com.intellij.openapi.actionSystem.AnAction;
+import com.intellij.openapi.actionSystem.DefaultActionGroup;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.fileChooser.FileChooser;
 import com.intellij.openapi.fileChooser.FileChooserDescriptor;
 import com.intellij.openapi.fileChooser.FileChooserDescriptorFactory;
+import com.intellij.openapi.project.DumbAwareAction;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
+import com.intellij.ui.JBColor;
 import com.intellij.ui.components.JBLabel;
 import com.intellij.ui.components.JBScrollPane;
 import com.intellij.ui.components.JBTextArea;
@@ -37,8 +43,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.GridLayout;
 import java.awt.KeyboardFocusManager;
-import java.awt.event.ActionListener;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -63,38 +69,21 @@ final class ProgressPanel extends JPanel implements Disposable {
     private final Project project;
     private final PropertiesComponent props = PropertiesComponent.getInstance();
     private final JBLabel sourceLabel = new JBLabel();
+    private final JBLabel detailLabel = new JBLabel();
     private final JPanel content = new JPanel();
-    private final List<JButton> buttons = new ArrayList<>();
     private volatile boolean disposed;
 
     ProgressPanel(Project project) {
         super(new BorderLayout());
         this.project = project;
 
-        JPanel data = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        data.add(button("Choose folder...", this::chooseFolder));
-        data.add(button("Subject map...", this::chooseMap));
-        data.add(button("Clear map", () -> {
-            props.unsetValue(KEY_MAP);
-            reload();
-        }));
-        data.add(button("Reload", this::reload));
-        data.add(button("Help", () -> new HelpDialog(project).show()));
-        JPanel rules = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        rules.add(button("Level rules...", this::chooseRules));
-        rules.add(button("Default rules", () -> {
-            props.unsetValue(KEY_LEVELS);
-            reload();
-        }));
-        JPanel top = new JPanel();
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        data.setAlignmentX(Component.LEFT_ALIGNMENT);
-        rules.setAlignmentX(Component.LEFT_ALIGNMENT);
-        top.add(data);
-        top.add(rules);
-        sourceLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 6, 10));
-        sourceLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        // No buttons here: the everyday actions are icons in the tool window title bar and the rare ones are in
+        // its three-dots menu (see titleActions() and gearActions()); the panel only shows where the data comes from.
+        JPanel top = new JPanel(new GridLayout(0, 1)); // one label per row; long paths get "..." instead of overflowing
+        top.setBorder(BorderFactory.createEmptyBorder(6, 10, 6, 10));
+        detailLabel.setForeground(JBColor.GRAY);
         top.add(sourceLabel);
+        top.add(detailLabel);
         add(top, BorderLayout.NORTH);
 
         content.setLayout(new BoxLayout(content, BoxLayout.Y_AXIS));
@@ -103,13 +92,32 @@ final class ProgressPanel extends JPanel implements Disposable {
         reload();
     }
 
-    // No tooltips on purpose: the IDE's tooltip handler kept pointing at a hovered button after the plugin was
-    // updated, so the old plugin could not be unloaded. The Help window explains every button instead.
-    private JButton button(String text, Runnable action) {
-        JButton button = new JButton(text);
-        button.addActionListener(e -> action.run());
-        buttons.add(button);
-        return button;
+    /**
+     * The icons for the tool window title bar. Built with the IDE's own action class and icons, so no class of
+     * this plugin ends up inside the IDE's icon caches (see PanelIcon). The text is also the tooltip.
+     */
+    List<AnAction> titleActions() {
+        return List.of(
+                DumbAwareAction.create("Choose folder...", AllIcons.Nodes.Folder, e -> chooseFolder()),
+                DumbAwareAction.create("Reload", AllIcons.Actions.Refresh, e -> reload()),
+                DumbAwareAction.create("Help", AllIcons.Actions.Help, e -> new HelpDialog(project).show()));
+    }
+
+    /** The rarely used actions, added to the tool window's three-dots menu. */
+    ActionGroup gearActions() {
+        DefaultActionGroup group = new DefaultActionGroup();
+        group.add(DumbAwareAction.create("Subject map...", e -> chooseMap()));
+        group.add(DumbAwareAction.create("Clear map", e -> {
+            props.unsetValue(KEY_MAP);
+            reload();
+        }));
+        group.addSeparator();
+        group.add(DumbAwareAction.create("Level rules...", e -> chooseRules()));
+        group.add(DumbAwareAction.create("Default rules", e -> {
+            props.unsetValue(KEY_LEVELS);
+            reload();
+        }));
+        return group;
     }
 
     /**
@@ -125,12 +133,6 @@ final class ProgressPanel extends JPanel implements Disposable {
             if (owner != null && SwingUtilities.isDescendingFrom(owner, this)) {
                 focus.clearFocusOwner();
             }
-            for (JButton button : buttons) {
-                for (ActionListener listener : button.getActionListeners()) {
-                    button.removeActionListener(listener);
-                }
-            }
-            buttons.clear();
             content.removeAll();
             removeAll();
         };
@@ -176,11 +178,13 @@ final class ProgressPanel extends JPanel implements Disposable {
         String mapPath = props.getValue(KEY_MAP);
         String rulesPath = props.getValue(KEY_LEVELS);
         if (dir == null || dir.isBlank()) {
-            sourceLabel.setText("No folder chosen yet. Click \"Choose folder...\". Click \"Help\" to see how to prepare your data.");
+            sourceLabel.setText("No folder chosen yet.");
+            detailLabel.setText("");
             show(null);
             return;
         }
-        sourceLabel.setText("Folder: " + dir + (mapPath == null ? "" : "   |   Subject map: " + mapPath)
+        sourceLabel.setText("Folder: " + dir);
+        detailLabel.setText("Subject map: " + (mapPath == null ? "none" : mapPath)
                 + "   |   Level rules: " + (rulesPath == null ? "default" : rulesPath));
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
             if (disposed) {
@@ -218,7 +222,15 @@ final class ProgressPanel extends JPanel implements Disposable {
 
     private void show(View view) {
         content.removeAll();
-        if (view != null) {
+        if (view == null) {
+            content.add(text("Choose the folder with your study data to see your level and your counts. "
+                    + "The question-mark icon at the top right explains how to prepare the data."));
+            content.add(Box.createVerticalStrut(8));
+            JButton choose = new JButton("Choose folder...");
+            choose.setAlignmentX(Component.LEFT_ALIGNMENT);
+            choose.addActionListener(e -> chooseFolder());
+            content.add(choose);
+        } else {
             Summary summary = view.summary();
             content.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
                     + "the official score comes only from a measurement session."));

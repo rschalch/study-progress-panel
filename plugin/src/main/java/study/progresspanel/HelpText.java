@@ -27,19 +27,21 @@ public final class HelpText {
          .append("It only <b>counts</b>: it never turns the counts into a grade.</p>");
 
         h.append("<h3>Quick start</h3><ol>")
-         .append("<li>Click <b>Choose folder...</b> and pick the folder with your data. Subfolders are read too.</li>")
-         .append("<li>Read the tables. Click <b>Reload</b> after you change a file.</li>")
-         .append("<li>Optional: use <b>Subject map...</b> to merge subject names that mean the same thing.</li></ol>");
+         .append("<li>Click the <b>folder icon</b> (<b>Choose folder...</b>) at the top right of this panel and pick the folder with your data. Subfolders are read too.</li>")
+         .append("<li>Read the tables. Click the <b>refresh icon</b> (<b>Reload</b>) after you change a file.</li>")
+         .append("<li>Optional: open the <b>three-dots menu</b> (top right, next to the icons) and use <b>Subject map...</b> to merge subject names that mean the same thing.</li></ol>");
 
-        h.append("<h3>The buttons</h3><table cellpadding=\"3\">")
-         .append("<tr><td><b>Choose folder...</b></td><td>Pick the folder to read. The panel remembers it.</td></tr>")
-         .append("<tr><td><b>Subject map...</b></td><td>Pick a small JSON file that renames subjects, for example ")
+        h.append("<h3>The icons and the menu</h3>")
+         .append("<p>Three icons sit at the top right of the panel. The three-dots menu next to them holds the rarely used actions.</p>")
+         .append("<table cellpadding=\"3\">")
+         .append("<tr><td><b>Choose folder...</b></td><td>Folder icon. Pick the folder to read. The panel remembers it.</td></tr>")
+         .append("<tr><td><b>Reload</b></td><td>Refresh icon. Read the folder again.</td></tr>")
+         .append("<tr><td><b>Help</b></td><td>Question-mark icon. This window.</td></tr>")
+         .append("<tr><td><b>Subject map...</b></td><td>Three-dots menu. Pick a small JSON file that renames subjects, for example ")
          .append("<code>{\"python basics\": \"Python\"}</code>. Names are matched ignoring upper and lower case.</td></tr>")
-         .append("<tr><td><b>Clear map</b></td><td>Stop using the subject map.</td></tr>")
-         .append("<tr><td><b>Level rules...</b></td><td>Pick a JSON file that changes the level rules (pass score, minimum answers, points).</td></tr>")
-         .append("<tr><td><b>Default rules</b></td><td>Go back to the built-in level rules.</td></tr>")
-         .append("<tr><td><b>Reload</b></td><td>Read the folder again.</td></tr>")
-         .append("<tr><td><b>Help</b></td><td>This window.</td></tr></table>");
+         .append("<tr><td><b>Clear map</b></td><td>Three-dots menu. Stop using the subject map.</td></tr>")
+         .append("<tr><td><b>Level rules...</b></td><td>Three-dots menu. Pick a JSON file that changes the level rules (pass score, minimum answers, points).</td></tr>")
+         .append("<tr><td><b>Default rules</b></td><td>Three-dots menu. Go back to the built-in level rules.</td></tr></table>");
 
         h.append("<h3>Reading the panel</h3>")
          .append("<p>Three tables: <b>Overall</b>, <b>By subject</b> and <b>By month</b> (only rows that have a date). ")

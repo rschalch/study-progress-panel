@@ -21,5 +21,7 @@ public final class ProgressToolWindowFactory implements ToolWindowFactory, DumbA
         Content content = ContentFactory.getInstance().createContent(panel, "", false);
         content.setDisposer(panel);
         toolWindow.getContentManager().addContent(content);
+        toolWindow.setTitleActions(panel.titleActions());
+        toolWindow.setAdditionalGearActions(panel.gearActions());
     }
 }
