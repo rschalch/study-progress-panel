@@ -40,6 +40,15 @@ public final class Contract {
             {"wrong", "erro", "wrong", "fail", "incorrect", "n\u00e3o soube", "nao soube", "dont know", "don't know"},
     };
 
+    /** Category -> accepted word starts, in matching order (for the help text). */
+    public static Map<String, List<String>> resultWords() {
+        Map<String, List<String>> words = new LinkedHashMap<>();
+        for (String[] rule : RULES) {
+            words.put(rule[0], List.of(rule).subList(1, rule.length));
+        }
+        return words;
+    }
+
     public static String normalizeResult(String raw) {
         String text = raw == null ? "" : raw.strip().toLowerCase(java.util.Locale.ROOT);
         for (String[] rule : RULES) {

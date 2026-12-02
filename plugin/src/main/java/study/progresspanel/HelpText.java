@@ -1,0 +1,81 @@
+package study.progresspanel;
+
+import study.progresspanel.data.Contract;
+
+import java.util.List;
+import java.util.Map;
+
+/** The text of the Help dialog. Built from the data contract, so it always matches what the reader accepts. */
+public final class HelpText {
+    private HelpText() {}
+
+    public static final String GUIDE_URL = "https://github.com/rschalch/study-progress-panel/blob/main/DATA-FORMAT.md";
+
+    private static String join(Iterable<String> items) {
+        StringBuilder out = new StringBuilder();
+        for (String item : items) {
+            out.append(out.length() == 0 ? "" : ", ").append("<code>").append(item).append("</code>");
+        }
+        return out.toString();
+    }
+
+    public static String html() {
+        StringBuilder h = new StringBuilder("<html><body>");
+        h.append("<h2>Study Progress Panel</h2>")
+         .append("<p>Shows how your answers went, by subject and over time. It reads the files in a folder you choose. ")
+         .append("It only <b>counts</b>: it never turns the counts into a grade.</p>");
+
+        h.append("<h3>Quick start</h3><ol>")
+         .append("<li>Click <b>Choose folder...</b> and pick the folder with your data. Subfolders are read too.</li>")
+         .append("<li>Read the tables. Click <b>Reload</b> after you change a file.</li>")
+         .append("<li>Optional: use <b>Subject map...</b> to merge subject names that mean the same thing.</li></ol>");
+
+        h.append("<h3>The buttons</h3><table cellpadding=\"3\">")
+         .append("<tr><td><b>Choose folder...</b></td><td>Pick the folder to read. The panel remembers it.</td></tr>")
+         .append("<tr><td><b>Subject map...</b></td><td>Pick a small JSON file that renames subjects, for example ")
+         .append("<code>{\"python basics\": \"Python\"}</code>. Names are matched ignoring upper and lower case.</td></tr>")
+         .append("<tr><td><b>Clear map</b></td><td>Stop using the subject map.</td></tr>")
+         .append("<tr><td><b>Reload</b></td><td>Read the folder again.</td></tr>")
+         .append("<tr><td><b>Help</b></td><td>This window.</td></tr></table>");
+
+        h.append("<h3>Reading the panel</h3>")
+         .append("<p>Three tables: <b>Overall</b>, <b>By subject</b> and <b>By month</b> (only rows that have a date). ")
+         .append("Each row shows the number of answers (<code>n</code>), the count of each result, and a coloured bar with the same proportions.</p><ul>")
+         .append("<li><code>right</code>: answered correctly.</li>")
+         .append("<li><code>right+note</code>: correct, but with a caveat or with help (called <code>right_with_note</code> in the result-words table below).</li>")
+         .append("<li><code>partial</code>: partly right.</li>")
+         .append("<li><code>wrong</code>: wrong, or \"did not know\".</li>")
+         .append("<li><code>forgot</code>: knew it, but forgot.</li>")
+         .append("<li><code>unknown</code>: the result word was not recognised (it is listed under the tables).</li></ul>");
+
+        h.append("<h3>What your data needs</h3>")
+         .append("<p>Each row is one answer or exercise. The only required column is <b>result</b>; the others are optional. ")
+         .append("Header names are matched ignoring upper and lower case, in Portuguese or English.</p><table cellpadding=\"3\">");
+        for (Contract.Field field : Contract.FIELDS.values()) {
+            h.append("<tr><td><b><code>").append(field.name()).append("</code></b>")
+             .append(field.required() ? " (required)" : "").append("</td><td>")
+             .append(join(field.aliases())).append("</td></tr>");
+        }
+        h.append("</table>");
+
+        h.append("<h3>Files it can read</h3><ul>")
+         .append("<li>Markdown tables (<code>.md</code>), CSV, TSV, JSON, JSON Lines and Excel (<code>.xlsx</code>).</li>")
+         .append("<li>Files with another name, or none (<code>.txt</code>, <code>.dat</code>): the panel tries each format in turn.</li>")
+         .append("<li>Hidden folders and binary files are skipped. A file it cannot read is listed under the tables, and the others still load.</li></ul>");
+
+        h.append("<h3>Result words</h3><p>The start of the text decides the category, ignoring case. The first match wins.</p><table cellpadding=\"3\">");
+        for (Map.Entry<String, List<String>> entry : Contract.resultWords().entrySet()) {
+            h.append("<tr><td><b><code>").append(entry.getKey()).append("</code></b></td><td>")
+             .append(join(entry.getValue())).append("</td></tr>");
+        }
+        h.append("<tr><td><b><code>unknown</code></b></td><td>anything else</td></tr></table>");
+
+        h.append("<h3>Good to know</h3><ul>")
+         .append("<li>A date must look like <code>2026-12-01</code> (an Excel date cell also works). Other text is ignored, ")
+         .append("and the row is counted in the totals but left out of the monthly table.</li>")
+         .append("<li>If a row has no subject, the panel uses the section heading in a Markdown file, or a question that starts with ")
+         .append("<code>Subject: ...</code>. Otherwise the subject is <code>(no subject)</code>.</li></ul>")
+         .append("<p>Full guide with examples: use the <b>Open full guide</b> button below.</p>");
+        return h.append("</body></html>").toString();
+    }
+}

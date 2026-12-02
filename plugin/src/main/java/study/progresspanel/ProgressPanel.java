@@ -53,13 +53,14 @@ final class ProgressPanel extends JPanel {
         this.project = project;
 
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        buttons.add(button("Choose folder...", this::chooseFolder));
-        buttons.add(button("Subject map...", this::chooseMap));
-        buttons.add(button("Clear map", () -> {
+        buttons.add(button("Choose folder...", "Pick the folder with your study data (subfolders are read too)", this::chooseFolder));
+        buttons.add(button("Subject map...", "Pick a JSON file that merges subject names, e.g. {\"python basics\": \"Python\"}", this::chooseMap));
+        buttons.add(button("Clear map", "Stop using the subject map", () -> {
             props.unsetValue(KEY_MAP);
             reload();
         }));
-        buttons.add(button("Reload", this::reload));
+        buttons.add(button("Reload", "Read the folder again", this::reload));
+        buttons.add(button("Help", "How to use this panel and how to prepare your data", () -> new HelpDialog(project).show()));
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
         top.add(buttons);
@@ -73,8 +74,9 @@ final class ProgressPanel extends JPanel {
         reload();
     }
 
-    private static JButton button(String text, Runnable action) {
+    private static JButton button(String text, String tooltip, Runnable action) {
         JButton button = new JButton(text);
+        button.setToolTipText(tooltip);
         button.addActionListener(e -> action.run());
         return button;
     }

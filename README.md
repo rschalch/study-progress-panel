@@ -15,8 +15,8 @@ and delivered as a `.zip` that installs offline ("Install Plugin from Disk") on 
 |---|---|
 | 1. Data model, loaders and report (Python prototype in `prototype/`) | done, 12 tests; now the reference for the Java code |
 | 2. Plugin project (`plugin/`, Java, Gradle, built against the local PyCharm) | done |
-| 3. Reader in Java (`plugin/src/main/java/study/progresspanel/data/`) | done, 16 tests; same result as the Python prototype on the real question bank |
-| 4. Tool window (`ProgressPanel.java`): choose folder, subject map, reload, tables with bars | compiles and is in the zip; not yet seen running in PyCharm |
+| 3. Reader in Java (`plugin/src/main/java/study/progresspanel/data/`) | done, 17 tests; same result as the Python prototype on the real question bank |
+| 4. Tool window (`ProgressPanel.java`): choose folder, subject map, reload, Help window, tables with bars | installed and running in PyCharm (0.1.1 seen by the user) |
 | 5. Zip for offline install: `dist/study-progress-panel-0.1.0.zip` (38 KB, no libraries, no personal data) | built; not installed yet |
 
 ## Data rules
