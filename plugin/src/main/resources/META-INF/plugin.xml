@@ -1,0 +1,13 @@
+<idea-plugin>
+    <id>study.progresspanel</id>
+    <name>Study Progress Panel</name>
+    <vendor>rbs</vendor>
+    <description>Shows study progress (counts by subject and over time) read from any folder.</description>
+
+    <depends>com.intellij.modules.platform</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow id="Study Progress" anchor="right" icon="/icons/progress.svg"
+                    factoryClass="study.progresspanel.ProgressToolWindowFactory"/>
+    </extensions>
+</idea-plugin>

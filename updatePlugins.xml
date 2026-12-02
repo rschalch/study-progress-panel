@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Custom plugin repository file (format from the IntelliJ Platform docs, "Custom Plugin Repository").
+     The url must be HTTPS. -->
+<plugins>
+  <plugin id="study.progresspanel"
+          url="https://raw.githubusercontent.com/rschalch/study-progress-panel/main/dist/study-progress-panel-0.1.1.zip"
+          version="0.1.1">
+    <idea-version since-build="263"/>
+    <name>Study Progress Panel</name>
+    <description>Shows study progress (counts by subject and over time) read from any folder.</description>
+  </plugin>
+</plugins>
