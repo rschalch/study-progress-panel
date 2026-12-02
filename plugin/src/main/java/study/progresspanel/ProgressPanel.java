@@ -1,6 +1,7 @@
 package study.progresspanel;
 
 import com.intellij.ide.util.PropertiesComponent;
+import com.intellij.openapi.Disposable;
 import com.intellij.openapi.application.ApplicationManager;
 import com.intellij.openapi.application.ModalityState;
 import com.intellij.openapi.fileChooser.FileChooser;
@@ -26,6 +27,8 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.JTable;
+import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableCellRenderer;
 import java.awt.BorderLayout;
@@ -35,6 +38,8 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.KeyboardFocusManager;
+import java.awt.event.ActionListener;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -42,7 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** The Study Progress tool window: pick a folder, see your level and counts by subject and by month. */
-final class ProgressPanel extends JPanel {
+final class ProgressPanel extends JPanel implements Disposable {
     private static final String KEY_DIR = "study.progresspanel.directory";
     private static final String KEY_MAP = "study.progresspanel.subjectMap";
     private static final String KEY_LEVELS = "study.progresspanel.levelRules";
@@ -60,6 +65,8 @@ final class ProgressPanel extends JPanel {
     private final PropertiesComponent props = PropertiesComponent.getInstance();
     private final JBLabel sourceLabel = new JBLabel();
     private final JPanel content = new JPanel();
+    private final List<JButton> buttons = new ArrayList<>();
+    private volatile boolean disposed;
 
     ProgressPanel(Project project) {
         super(new BorderLayout());
@@ -97,11 +104,43 @@ final class ProgressPanel extends JPanel {
         reload();
     }
 
-    private static JButton button(String text, String tooltip, Runnable action) {
+    private JButton button(String text, String tooltip, Runnable action) {
         JButton button = new JButton(text);
         button.setToolTipText(tooltip);
         button.addActionListener(e -> action.run());
+        buttons.add(button);
         return button;
+    }
+
+    /**
+     * Called when the tool window content is disposed (for example when the plugin is updated without a restart).
+     * Releases everything the IDE could keep pointing at, so the old plugin classes can be unloaded.
+     */
+    @Override
+    public void dispose() {
+        disposed = true;
+        Runnable cleanup = () -> {
+            KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+            Component owner = focus.getFocusOwner();
+            if (owner != null && SwingUtilities.isDescendingFrom(owner, this)) {
+                focus.clearFocusOwner();
+            }
+            for (JButton button : buttons) {
+                button.setToolTipText(null);
+                ToolTipManager.sharedInstance().unregisterComponent(button);
+                for (ActionListener listener : button.getActionListeners()) {
+                    button.removeActionListener(listener);
+                }
+            }
+            buttons.clear();
+            content.removeAll();
+            removeAll();
+        };
+        if (SwingUtilities.isEventDispatchThread()) {
+            cleanup.run();
+        } else {
+            SwingUtilities.invokeLater(cleanup);
+        }
     }
 
     private void chooseFolder() {
@@ -146,6 +185,9 @@ final class ProgressPanel extends JPanel {
         sourceLabel.setText("Folder: " + dir + (mapPath == null ? "" : "   |   Subject map: " + mapPath)
                 + "   |   Level rules: " + (rulesPath == null ? "default" : rulesPath));
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
+            if (disposed) {
+                return;
+            }
             StringBuilder notes = new StringBuilder();
             Map<String, String> map = null;
             if (mapPath != null) {
@@ -168,7 +210,11 @@ final class ProgressPanel extends JPanel {
             Summary summary = new Summary(records, result.errors());
             View view = new View(summary, config, LevelModel.place(records, config, FOCUS_OVERALL),
                     LevelModel.placeBySubject(records, config, FOCUS_PER_SUBJECT), notes.toString().strip());
-            ApplicationManager.getApplication().invokeLater(() -> show(view), ModalityState.any());
+            ApplicationManager.getApplication().invokeLater(() -> {
+                if (!disposed) {
+                    show(view);
+                }
+            }, ModalityState.any());
         });
     }
 

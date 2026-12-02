@@ -11,7 +11,9 @@ import org.jetbrains.annotations.NotNull;
 public final class ProgressToolWindowFactory implements ToolWindowFactory, DumbAware {
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
-        Content content = ContentFactory.getInstance().createContent(new ProgressPanel(project), "", false);
+        ProgressPanel panel = new ProgressPanel(project);
+        Content content = ContentFactory.getInstance().createContent(panel, "", false);
+        content.setDisposer(panel);
         toolWindow.getContentManager().addContent(content);
     }
 }
