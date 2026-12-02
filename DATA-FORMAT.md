@@ -16,6 +16,7 @@ Each row is **one answer or exercise** and needs a **result**. Everything else i
 | `question` | no | `exercise`, `exercício`, `item`, `pergunta`, `question` | The question or exercise text. |
 | `answer` | no | `answer`, `his answer`, `resposta`, `resposta dele` | What was answered. |
 | `missing` | no | `faltou`, `gap`, `missing`, `note`, `notes` | What was missing or wrong. |
+| `level` | no | `difficulty`, `dificuldade`, `level`, `nivel`, `nível`, `seniority`, `tier` | Difficulty of the question: junior, mid-senior, senior or specialist. Needed to place a level (see Levels). |
 
 Column names are matched ignoring upper and lower case, in Portuguese or English. A column with another name
 is ignored. To use a different name, rename the column; there is no mapping setting for column names yet.
@@ -47,6 +48,37 @@ Nothing is guessed: an unmapped word stays `unknown` and the report lists it, so
 | Other files (`.txt`, `.dat`, no extension) | The reader tries JSON, JSON Lines, Markdown, TSV and CSV in this order and uses the first that finds rows. Binary files and files over 5 MB are skipped silently. |
 
 Not supported yet: YAML, Google Sheets links, databases. Export to CSV or JSON first.
+
+## Levels (Java panel)
+
+The panel can estimate a level in general and per subject: **Junior, Mid-Senior, Senior or Specialist**. It is an estimate
+from the data in your folder, using the rules below. It is not an official assessment.
+
+**It needs a difficulty for each answer.** Right answers to easy questions do not make anyone Senior, so every row that
+should count needs a `level` value: `junior`, `mid-senior`, `senior` or `specialist` (also accepted, ignoring case:
+`júnior`, `jr`, `mid`, `pleno`, `intermediate`, `sênior`, `sr`, `especialista`, `expert`, `staff`, `principal`).
+Rows with no level, or with a word not in this list, are still counted in the result tables but never used to place a level.
+Nothing is guessed.
+
+**Default rules**
+
+- Each answer gives points: `right` 1, `right_with_note` 0.75, `partial` 0.5, `forgot` 0.25, `wrong` 0.
+  Results the reader does not recognise (`unknown`) are left out.
+- A level is **reached** when at least **5** answers carry its tag and the score on them is **70%** or more,
+  **and every level below it is reached too**. A strong Senior score does not count if Mid-Senior is not reached.
+- The level shown is the highest level reached. With too few answers at Junior the panel says "not enough data".
+
+**What the panel shows to evolve:** for the next level, the score you have against the score needed, how many answers
+you still need, about how many more right answers would be enough, and the questions you got wrong, forgot or answered
+partly (the `missing` text is shown when your data has it), starting with the next level.
+
+**Change the rules** with a small JSON file (button "Level rules..." in the panel). Every key is optional:
+
+    {"pass_score": 0.8, "min_answers_per_tier": 3, "points": {"partial": 0.4}}
+
+`pass_score` must be above 0 and below 1. `points` accepts only the result names above, each between 0 and 1.
+
+The Python prototype ignores `level`; only the plugin computes levels.
 
 ## Rules the reader follows
 

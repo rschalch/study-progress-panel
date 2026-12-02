@@ -1,6 +1,7 @@
 package study.progresspanel;
 
 import study.progresspanel.data.Contract;
+import study.progresspanel.data.LevelModel;
 
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,8 @@ public final class HelpText {
          .append("<tr><td><b>Subject map...</b></td><td>Pick a small JSON file that renames subjects, for example ")
          .append("<code>{\"python basics\": \"Python\"}</code>. Names are matched ignoring upper and lower case.</td></tr>")
          .append("<tr><td><b>Clear map</b></td><td>Stop using the subject map.</td></tr>")
+         .append("<tr><td><b>Level rules...</b></td><td>Pick a JSON file that changes the level rules (pass score, minimum answers, points).</td></tr>")
+         .append("<tr><td><b>Default rules</b></td><td>Go back to the built-in level rules.</td></tr>")
          .append("<tr><td><b>Reload</b></td><td>Read the folder again.</td></tr>")
          .append("<tr><td><b>Help</b></td><td>This window.</td></tr></table>");
 
@@ -69,6 +72,19 @@ public final class HelpText {
              .append(join(entry.getValue())).append("</td></tr>");
         }
         h.append("<tr><td><b><code>unknown</code></b></td><td>anything else</td></tr></table>");
+
+        LevelModel.Config rules = LevelModel.Config.defaults();
+        h.append("<h3>Levels: Junior, Mid-Senior, Senior, Specialist</h3>")
+         .append("<p>The panel estimates your level in general and in each subject. It is an <b>estimate</b> from the data in the folder, ")
+         .append("not an official assessment. It needs a <code>level</code> value on each answer (")
+         .append(join(LevelModel.TIERS)).append("), because easy questions answered right do not make anyone Senior. ")
+         .append("Answers with no level are never used to place a level, and nothing is guessed.</p>")
+         .append("<p>").append(rules.describe()).append("</p>")
+         .append("<p>For the next level the panel shows your score against the score needed, how many answers are still missing, ")
+         .append("about how many more right answers would be enough, and the questions to work on (wrong, forgotten or partly right), ")
+         .append("starting with the next level.</p>")
+         .append("<p>To change the rules, write a JSON file such as <code>{\"pass_score\": 0.8, \"min_answers_per_tier\": 3}</code> ")
+         .append("and pick it with <b>Level rules...</b>.</p>");
 
         h.append("<h3>Good to know</h3><ul>")
          .append("<li>A date must look like <code>2026-12-01</code> (an Excel date cell also works). Other text is ignored, ")

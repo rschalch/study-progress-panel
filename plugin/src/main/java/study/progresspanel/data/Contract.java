@@ -25,6 +25,8 @@ public final class Contract {
         add("question", false, "The question or exercise text.", "question", "pergunta", "item", "exercise", "exerc\u00edcio");
         add("answer", false, "What was answered.", "answer", "resposta", "resposta dele", "his answer");
         add("missing", false, "What was missing or wrong.", "missing", "faltou", "notes", "note", "gap");
+        add("level", false, "Difficulty of the question: junior, mid-senior, senior or specialist.",
+                "level", "nivel", "n\u00edvel", "difficulty", "dificuldade", "tier", "seniority");
     }
 
     private static void add(String name, boolean required, String description, String... aliases) {
@@ -47,6 +49,30 @@ public final class Contract {
             words.put(rule[0], List.of(rule).subList(1, rule.length));
         }
         return words;
+    }
+
+    /** Level words (lowercase prefixes) per tier, lowest first. */
+    private static final String[][] LEVEL_WORDS = {
+            {"junior", "jun", "j\u00fanior", "jr"},
+            {"mid-senior", "mid", "pleno", "intermediate", "intermedi\u00e1rio", "intermediario", "middle"},
+            {"senior", "sen", "s\u00eanior", "sr"},
+            {"specialist", "spec", "especialista", "expert", "staff", "principal"},
+    };
+
+    /** Returns junior, mid-senior, senior, specialist, or "" when the text is empty or not recognised. */
+    public static String normalizeLevel(String raw) {
+        String text = raw == null ? "" : raw.strip().toLowerCase(java.util.Locale.ROOT);
+        if (text.isEmpty()) {
+            return "";
+        }
+        for (String[] words : LEVEL_WORDS) {
+            for (int i = 1; i < words.length; i++) {
+                if (text.startsWith(words[i])) {
+                    return words[0];
+                }
+            }
+        }
+        return "";
     }
 
     public static String normalizeResult(String raw) {

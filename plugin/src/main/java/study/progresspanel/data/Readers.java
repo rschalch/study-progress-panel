@@ -95,7 +95,7 @@ public final class Readers {
         }
         return new ProgressRecord(subject.isEmpty() ? "(no subject)" : subject, section, clean(values.get("id")), date,
                 question, resultRaw, Contract.normalizeResult(resultRaw), clean(values.get("answer")),
-                clean(values.get("missing")), source);
+                clean(values.get("missing")), source, Contract.normalizeLevel(clean(values.get("level"))));
     }
 
     private static Map<String, Object> pick(Map<String, Integer> fields, List<?> cells) {

@@ -14,6 +14,9 @@ import com.intellij.ui.components.JBTextArea;
 import com.intellij.ui.table.JBTable;
 import study.progresspanel.data.Contract;
 import study.progresspanel.data.DirectoryLoader;
+import study.progresspanel.data.LevelModel;
+import study.progresspanel.data.LevelReport;
+import study.progresspanel.data.ProgressRecord;
 import study.progresspanel.data.Summary;
 
 import javax.swing.BorderFactory;
@@ -30,18 +33,28 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
+import java.awt.Font;
 import java.awt.Graphics;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
-/** The Study Progress tool window: pick a folder, see counts by subject and by month. */
+/** The Study Progress tool window: pick a folder, see your level and counts by subject and by month. */
 final class ProgressPanel extends JPanel {
     private static final String KEY_DIR = "study.progresspanel.directory";
     private static final String KEY_MAP = "study.progresspanel.subjectMap";
+    private static final String KEY_LEVELS = "study.progresspanel.levelRules";
+    private static final int FOCUS_OVERALL = 8;
+    private static final int FOCUS_PER_SUBJECT = 3;
     private static final Color[] COLORS = {
             new Color(0x2e9e5b), new Color(0x8fcf6a), new Color(0xe0b43a),
             new Color(0xd9534f), new Color(0x9b7bd1), new Color(0x8a8f98)};
+
+    /** Everything computed off the UI thread. */
+    private record View(Summary summary, LevelModel.Config config, LevelModel.Placement overall,
+                        Map<String, LevelModel.Placement> bySubject, String note) {}
 
     private final Project project;
     private final PropertiesComponent props = PropertiesComponent.getInstance();
@@ -52,19 +65,29 @@ final class ProgressPanel extends JPanel {
         super(new BorderLayout());
         this.project = project;
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
-        buttons.add(button("Choose folder...", "Pick the folder with your study data (subfolders are read too)", this::chooseFolder));
-        buttons.add(button("Subject map...", "Pick a JSON file that merges subject names, e.g. {\"python basics\": \"Python\"}", this::chooseMap));
-        buttons.add(button("Clear map", "Stop using the subject map", () -> {
+        JPanel data = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        data.add(button("Choose folder...", "Pick the folder with your study data (subfolders are read too)", this::chooseFolder));
+        data.add(button("Subject map...", "Pick a JSON file that merges subject names, e.g. {\"python basics\": \"Python\"}", this::chooseMap));
+        data.add(button("Clear map", "Stop using the subject map", () -> {
             props.unsetValue(KEY_MAP);
             reload();
         }));
-        buttons.add(button("Reload", "Read the folder again", this::reload));
-        buttons.add(button("Help", "How to use this panel and how to prepare your data", () -> new HelpDialog(project).show()));
+        data.add(button("Reload", "Read the folder again", this::reload));
+        data.add(button("Help", "How to use this panel and how to prepare your data", () -> new HelpDialog(project).show()));
+        JPanel rules = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 4));
+        rules.add(button("Level rules...", "Pick a JSON file that changes the level rules (pass score, minimum answers, points)", this::chooseRules));
+        rules.add(button("Default rules", "Go back to the built-in level rules", () -> {
+            props.unsetValue(KEY_LEVELS);
+            reload();
+        }));
         JPanel top = new JPanel();
         top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        top.add(buttons);
+        data.setAlignmentX(Component.LEFT_ALIGNMENT);
+        rules.setAlignmentX(Component.LEFT_ALIGNMENT);
+        top.add(data);
+        top.add(rules);
         sourceLabel.setBorder(BorderFactory.createEmptyBorder(0, 10, 6, 10));
+        sourceLabel.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(sourceLabel);
         add(top, BorderLayout.NORTH);
 
@@ -101,46 +124,69 @@ final class ProgressPanel extends JPanel {
         }
     }
 
+    private void chooseRules() {
+        FileChooserDescriptor descriptor = FileChooserDescriptorFactory.createSingleFileDescriptor("json");
+        descriptor.setTitle("Level rules (JSON file)");
+        VirtualFile chosen = FileChooser.chooseFile(descriptor, project, null);
+        if (chosen != null) {
+            props.setValue(KEY_LEVELS, chosen.getPath());
+            reload();
+        }
+    }
+
     private void reload() {
         String dir = props.getValue(KEY_DIR);
         String mapPath = props.getValue(KEY_MAP);
+        String rulesPath = props.getValue(KEY_LEVELS);
         if (dir == null || dir.isBlank()) {
-            sourceLabel.setText("No folder chosen yet. Click \"Choose folder...\". See DATA-FORMAT.md for the accepted data.");
-            show(null, null);
+            sourceLabel.setText("No folder chosen yet. Click \"Choose folder...\". Click \"Help\" to see how to prepare your data.");
+            show(null);
             return;
         }
-        sourceLabel.setText("Folder: " + dir + (mapPath == null ? "" : "   |   Subject map: " + mapPath));
+        sourceLabel.setText("Folder: " + dir + (mapPath == null ? "" : "   |   Subject map: " + mapPath)
+                + "   |   Level rules: " + (rulesPath == null ? "default" : rulesPath));
         ApplicationManager.getApplication().executeOnPooledThread(() -> {
-            Summary summary;
-            String mapError = null;
-            try {
-                Map<String, String> map = mapPath == null ? null : DirectoryLoader.readSubjectMap(Path.of(mapPath));
-                DirectoryLoader.Result result = DirectoryLoader.load(Path.of(dir), map);
-                summary = new Summary(result.records(), result.errors());
-            } catch (Exception e) {
-                mapError = "Could not read the subject map: " + e.getMessage();
-                DirectoryLoader.Result result = DirectoryLoader.load(Path.of(dir), null);
-                summary = new Summary(result.records(), result.errors());
+            StringBuilder notes = new StringBuilder();
+            Map<String, String> map = null;
+            if (mapPath != null) {
+                try {
+                    map = DirectoryLoader.readSubjectMap(Path.of(mapPath));
+                } catch (Exception e) {
+                    notes.append("Could not read the subject map: ").append(e.getMessage()).append('\n');
+                }
             }
-            Summary done = summary;
-            String note = mapError;
-            ApplicationManager.getApplication().invokeLater(() -> show(done, note), ModalityState.any());
+            LevelModel.Config config = LevelModel.Config.defaults();
+            if (rulesPath != null) {
+                try {
+                    config = LevelModel.Config.read(Path.of(rulesPath));
+                } catch (Exception e) {
+                    notes.append("Could not read the level rules (using the default rules): ").append(e.getMessage()).append('\n');
+                }
+            }
+            DirectoryLoader.Result result = DirectoryLoader.load(Path.of(dir), map);
+            List<ProgressRecord> records = result.records();
+            Summary summary = new Summary(records, result.errors());
+            View view = new View(summary, config, LevelModel.place(records, config, FOCUS_OVERALL),
+                    LevelModel.placeBySubject(records, config, FOCUS_PER_SUBJECT), notes.toString().strip());
+            ApplicationManager.getApplication().invokeLater(() -> show(view), ModalityState.any());
         });
     }
 
-    private void show(Summary summary, String extraNote) {
+    private void show(View view) {
         content.removeAll();
-        if (summary != null) {
-            content.add(text(summary.totalRecords + " answers counted. These are counts, not grades: "
+        if (view != null) {
+            Summary summary = view.summary();
+            content.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
                     + "the official score comes only from a measurement session."));
-            content.add(Box.createVerticalStrut(8));
+            content.add(Box.createVerticalStrut(6));
+            addLevels(view);
             content.add(legend());
-            content.add(section("Overall", table("", Map.of("all subjects", summary.overall))));
-            content.add(section("By subject", table("subject", summary.bySubject)));
-            content.add(section("By month (dated answers only)", table("month", summary.byMonth)));
+            content.add(block("Overall", tableBlock(table("", Map.of("all subjects", summary.overall)))));
+            content.add(block("By subject", tableBlock(table("subject", summary.bySubject))));
+            content.add(block("By month (dated answers only)", tableBlock(table("month", summary.byMonth))));
             StringBuilder notes = new StringBuilder();
-            if (extraNote != null) {
-                notes.append(extraNote).append('\n');
+            if (!view.note().isEmpty()) {
+                notes.append(view.note()).append('\n');
             }
             if (summary.undatedRecords > 0) {
                 notes.append(summary.undatedRecords).append(" answers have no date and are left out of the monthly table.\n");
@@ -152,12 +198,85 @@ final class ProgressPanel extends JPanel {
                 notes.append("Could not read: ").append(error).append('\n');
             }
             if (notes.length() > 0) {
+                content.add(Box.createVerticalStrut(8));
                 content.add(text(notes.toString().strip()));
             }
         }
         content.revalidate();
         content.repaint();
     }
+
+    // ---------- levels ----------
+
+    private void addLevels(View view) {
+        LevelModel.Placement overall = view.overall();
+        LevelModel.Config config = view.config();
+
+        JBLabel headline = new JBLabel(LevelReport.headline(overall, config));
+        headline.setFont(headline.getFont().deriveFont(Font.BOLD, headline.getFont().getSize2D() + 4));
+        headline.setAlignmentX(Component.LEFT_ALIGNMENT);
+        headline.setBorder(BorderFactory.createEmptyBorder(6, 0, 4, 0));
+        content.add(headline);
+        content.add(text("Estimate from the answers in the folder, not an official assessment. " + config.describe()));
+
+        List<Object[]> ladder = new ArrayList<>();
+        int reached = overall.level() == null ? -1 : LevelModel.TIERS.indexOf(overall.level());
+        for (int i = 0; i < overall.tiers().size(); i++) {
+            LevelModel.TierResult tier = overall.tiers().get(i);
+            String status;
+            if (i <= reached) {
+                status = "reached";
+            } else if (!tier.enoughData()) {
+                status = "not enough data (" + tier.answers() + " of " + config.minAnswersPerTier() + ")";
+            } else if (!tier.passed()) {
+                status = "score too low";
+            } else {
+                status = "passed, but a lower level is not reached";
+            }
+            ladder.add(new Object[]{LevelReport.name(tier.tier()), tier.answers(),
+                    tier.answers() == 0 ? "-" : percent(tier.score()), status});
+        }
+        content.add(block("Levels (general)", tableBlock(plainTable(new String[]{"level", "answers", "score", "status"}, ladder))));
+
+        List<String> steps = LevelReport.nextSteps(overall, config);
+        if (!steps.isEmpty()) {
+            content.add(text(String.join("\n", steps)));
+        }
+        if (!overall.weakPoints().isEmpty()) {
+            StringBuilder focus = new StringBuilder("What to work on first (general):");
+            for (LevelModel.WeakPoint point : overall.weakPoints()) {
+                focus.append("\n- ").append(LevelReport.weakPoint(point, true));
+            }
+            content.add(Box.createVerticalStrut(6));
+            content.add(text(focus.toString()));
+        }
+
+        List<Object[]> rows = new ArrayList<>();
+        StringBuilder bySubjectFocus = new StringBuilder();
+        for (Map.Entry<String, LevelModel.Placement> entry : view.bySubject().entrySet()) {
+            LevelModel.Placement p = entry.getValue();
+            rows.add(new Object[]{entry.getKey(), LevelReport.label(p), p.nextTier() == null ? "-" : LevelReport.name(p.nextTier()),
+                    LevelReport.gap(p, config)});
+            if (!p.weakPoints().isEmpty()) {
+                bySubjectFocus.append(bySubjectFocus.length() == 0 ? "" : "\n\n").append(entry.getKey())
+                        .append(" (to reach ").append(LevelReport.name(p.nextTier())).append("):");
+                for (LevelModel.WeakPoint point : p.weakPoints()) {
+                    bySubjectFocus.append("\n- ").append(LevelReport.weakPoint(point, false));
+                }
+            }
+        }
+        content.add(block("Levels by subject", tableBlock(plainTable(new String[]{"subject", "level", "next level", "what is missing"}, rows))));
+        if (bySubjectFocus.length() > 0) {
+            content.add(Box.createVerticalStrut(6));
+            content.add(text("What to work on, by subject:\n" + bySubjectFocus));
+        }
+    }
+
+    private static String percent(double score) {
+        return String.format(Locale.ROOT, "%.0f%%", score * 100);
+    }
+
+    // ---------- building blocks ----------
 
     private static JComponent text(String message) {
         JBTextArea area = new JBTextArea(message);
@@ -180,19 +299,38 @@ final class ProgressPanel extends JPanel {
         return row;
     }
 
-    private static JComponent section(String title, JTable table) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
-        JBLabel heading = new JBLabel(title);
-        heading.setFont(heading.getFont().deriveFont(java.awt.Font.BOLD));
-        heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
-        panel.add(heading, BorderLayout.NORTH);
+    private static JComponent tableBlock(JTable table) {
         JPanel body = new JPanel(new BorderLayout());
         body.add(table.getTableHeader(), BorderLayout.NORTH);
         body.add(table, BorderLayout.CENTER);
+        return body;
+    }
+
+    private static JComponent block(String title, JComponent body) {
+        JPanel panel = new JPanel(new BorderLayout());
+        panel.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JBLabel heading = new JBLabel(title);
+        heading.setFont(heading.getFont().deriveFont(Font.BOLD));
+        heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 4, 0));
+        panel.add(heading, BorderLayout.NORTH);
         panel.add(body, BorderLayout.CENTER);
         panel.setMaximumSize(new Dimension(Integer.MAX_VALUE, panel.getPreferredSize().height));
         return panel;
+    }
+
+    private static JTable plainTable(String[] columns, List<Object[]> rows) {
+        DefaultTableModel model = new DefaultTableModel(columns, 0) {
+            @Override
+            public boolean isCellEditable(int row, int column) {
+                return false;
+            }
+        };
+        rows.forEach(model::addRow);
+        JBTable table = new JBTable(model);
+        table.setRowHeight(22);
+        table.setShowGrid(false);
+        table.getColumnModel().getColumn(0).setPreferredWidth(160);
+        return table;
     }
 
     private static JTable table(String firstColumn, Map<String, Summary.Counts> rows) {

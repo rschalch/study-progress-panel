@@ -15,8 +15,8 @@ and delivered as a `.zip` that installs offline ("Install Plugin from Disk") on 
 |---|---|
 | 1. Data model, loaders and report (Python prototype in `prototype/`) | done, 12 tests; now the reference for the Java code |
 | 2. Plugin project (`plugin/`, Java, Gradle, built against the local PyCharm) | done |
-| 3. Reader in Java (`plugin/src/main/java/study/progresspanel/data/`) | done, 17 tests; same result as the Python prototype on the real question bank |
-| 4. Tool window (`ProgressPanel.java`): choose folder, subject map, reload, Help window, tables with bars | installed and running in PyCharm (0.1.1 seen by the user) |
+| 3. Reader in Java (`plugin/src/main/java/study/progresspanel/data/`) | done, 31 tests; same result as the Python prototype on the real question bank |
+| 4. Tool window (`ProgressPanel.java`): choose folder, subject map, reload, Help window, levels (Junior to Specialist) in general and by subject, tables with bars | installed and running in PyCharm (0.1.1 seen by the user) |
 | 5. Zip for offline install: `dist/study-progress-panel-0.1.0.zip` (38 KB, no libraries, no personal data) | built; not installed yet |
 
 ## Data rules
@@ -47,3 +47,9 @@ The Python prototype is the reference. After changing a reader, run both on the 
     <PyCharm jbr>/bin/java -cp plugin/build/classes/java/main study.progresspanel.data.Cli <folder> > java.json
 
 (`DATA-FORMAT.md` is checked by a test in both.)
+
+## Levels (0.2.0)
+
+The panel estimates Junior, Mid-Senior, Senior or Specialist in general and per subject, from answers that carry a `level` tag.
+See "Levels" in `DATA-FORMAT.md` for the rules, which can be changed with a JSON file. Only the Java plugin computes levels;
+the Python prototype ignores the `level` column.
