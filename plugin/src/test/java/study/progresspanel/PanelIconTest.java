@@ -1,9 +1,13 @@
 package study.progresspanel;
 
+import com.intellij.openapi.util.ScalableIcon;
+import com.intellij.ui.LayeredIcon;
+import com.intellij.ui.icons.StrokeKt;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.Icon;
 import javax.swing.ImageIcon;
+import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.Image;
 import java.awt.image.BaseMultiResolutionImage;
@@ -17,12 +21,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PanelIconTest {
 
     @Test
-    void iconHoldsNoClassFromThePlugin() {
-        // The IDE caches tool window icons in a static cache. Everything inside the icon must come from the JDK
-        // (class loader null), or the old plugin cannot be unloaded after an update.
-        Icon icon = PanelIcon.create();
+    void pixelsAreAPlainJdkObject() {
+        // Everything inside the icon must come from the JDK (class loader null), or the old plugin cannot be
+        // unloaded after an update (the IDE caches tool window icons in a static cache).
+        ImageIcon icon = PanelIcon.image();
         assertNull(icon.getClass().getClassLoader());
-        Image image = assertInstanceOf(ImageIcon.class, icon).getImage();
+        Image image = icon.getImage();
         assertNull(image.getClass().getClassLoader());
         for (Image variant : ((BaseMultiResolutionImage) image).getResolutionVariants()) {
             assertNull(variant.getClass().getClassLoader());
@@ -30,15 +34,15 @@ class PanelIconTest {
     }
 
     @Test
-    void sizeIs16AndHasThreeSharpVersions() {
-        Icon icon = PanelIcon.create();
-        assertEquals(16, icon.getIconWidth());
-        assertEquals(16, icon.getIconHeight());
-        BaseMultiResolutionImage image = (BaseMultiResolutionImage) ((ImageIcon) icon).getImage();
+    void sizeIs20AndHasThreeSharpVersions() {
+        ImageIcon icon = PanelIcon.image();
+        assertEquals(20, icon.getIconWidth());
+        assertEquals(20, icon.getIconHeight());
+        BaseMultiResolutionImage image = (BaseMultiResolutionImage) icon.getImage();
         assertEquals(3, image.getResolutionVariants().size());
-        assertEquals(16, image.getResolutionVariant(16, 16).getWidth(null));
-        assertEquals(32, image.getResolutionVariant(32, 32).getWidth(null));
-        assertEquals(48, image.getResolutionVariant(48, 48).getWidth(null));
+        assertEquals(20, image.getResolutionVariant(20, 20).getWidth(null));
+        assertEquals(40, image.getResolutionVariant(40, 40).getWidth(null));
+        assertEquals(60, image.getResolutionVariant(60, 60).getWidth(null));
     }
 
     @Test
@@ -59,17 +63,32 @@ class PanelIconTest {
 
     @Test
     void picksTheSharpVersionOnAHighDpiScreen() {
-        // Paint on a 2x screen (scale 2). The JDK must use the 32 px version 1:1, so the pixels equal render(2).
-        BufferedImage screen = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+        // Paint on a 2x screen (scale 2). The JDK must use the 40 px version 1:1, so the pixels equal render(2).
+        BufferedImage screen = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = screen.createGraphics();
         g.scale(2, 2);
-        PanelIcon.create().paintIcon(null, g, 0, 0);
+        PanelIcon.image().paintIcon(null, g, 0, 0);
         g.dispose();
         BufferedImage expected = PanelIcon.render(2);
-        for (int y = 0; y < 32; y++) {
-            for (int x = 0; x < 32; x++) {
+        for (int y = 0; y < 40; y++) {
+            for (int x = 0; x < 40; x++) {
                 assertEquals(expected.getRGB(x, y), screen.getRGB(x, y), "pixel " + x + "," + y);
             }
+        }
+    }
+
+    @Test
+    void survivesTheIdeStripePath() {
+        // The new UI stripe runs the icon through StrokeKt.toStrokeIcon and then casts it to ScalableIcon
+        // (SquareStripeButton). A bare ImageIcon crashed the tool window registration with a ClassCastException.
+        Icon icon = PanelIcon.create();
+        Icon stroked = StrokeKt.toStrokeIcon(icon, Color.WHITE);
+        ScalableIcon scalable = assertInstanceOf(ScalableIcon.class, stroked);
+        assertEquals(20, scalable.getIconWidth());
+        // and what the IDE caches is a platform class around JDK pixels: nothing of this plugin inside
+        assertTrue(stroked.getClass().getName().startsWith("com.intellij."), stroked.getClass().getName());
+        for (Icon layer : ((LayeredIcon) stroked).getAllLayers()) {
+            assertEquals(ImageIcon.class, layer.getClass());
         }
     }
 }
