@@ -263,6 +263,8 @@ final class ProgressPanel extends JPanel implements Disposable {
             JPanel level = page();
             JPanel subjects = page();
             addLevels(view, level, subjects);
+            JPanel plan = page();
+            addPlan(view, plan);
 
             JPanel counts = page();
             counts.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
@@ -292,6 +294,7 @@ final class ProgressPanel extends JPanel implements Disposable {
 
             JBTabbedPane pane = new JBTabbedPane();
             pane.addTab("Level", scrolled(level));
+            pane.addTab("Plan", scrolled(plan));
             pane.addTab("Levels by subject", scrolled(subjects));
             pane.addTab("Counts", scrolled(counts));
             pane.addTab("By month", scrolled(months));
@@ -375,6 +378,47 @@ final class ProgressPanel extends JPanel implements Disposable {
         if (bySubjectFocus.length() > 0) {
             subjects.add(Box.createVerticalStrut(6));
             subjects.add(text("What to work on, by subject:\n" + bySubjectFocus));
+        }
+    }
+
+    // ---------- plan ----------
+
+    /** The way from Junior to Specialist: for each level, how many more right answers it needs, with a running total. */
+    private void addPlan(View view, JPanel plan) {
+        LevelModel.Config config = view.config();
+        List<LevelModel.PlanStep> steps = LevelModel.plan(view.overall(), config);
+        plan.add(text("How many more right answers each level needs, counted at that level. It is a minimum: it counts every "
+                + "new answer as fully right, so expect to need more. A level counts only when every level below it is "
+                + "reached too, so \"total from now\" adds the levels up. " + config.describe()));
+        plan.add(Box.createVerticalStrut(6));
+
+        List<Object[]> rows = new ArrayList<>();
+        StringBuilder empty = new StringBuilder();
+        boolean lowerReached = true;
+        for (LevelModel.PlanStep step : steps) {
+            String status;
+            if (step.reached()) {
+                status = "reached";
+            } else if (step.rightAnswersNeeded() == 0 && !lowerReached) {
+                status = "enough here, waiting for the level below";
+            } else {
+                status = "to do";
+            }
+            lowerReached = step.reached();
+            rows.add(new Object[]{LevelReport.name(step.tier()), status, step.answers(),
+                    step.answers() == 0 ? "-" : percent(step.score()),
+                    step.reached() ? "-" : step.rightAnswersNeeded(),
+                    step.reached() ? "-" : step.totalFromNow()});
+            if (!step.reached() && step.answers() == 0) {
+                empty.append(empty.length() == 0 ? "" : "\n").append("No answers at the ").append(LevelReport.name(step.tier()))
+                        .append(" level yet: those questions still have to be asked.");
+            }
+        }
+        plan.add(block("From Junior to Specialist", tableBlock(plainTable(
+                new String[]{"level", "status", "answers now", "score now", "right answers still needed", "total from now"}, rows))));
+        if (empty.length() > 0) {
+            plan.add(Box.createVerticalStrut(8));
+            plan.add(text(empty.toString()));
         }
     }
 

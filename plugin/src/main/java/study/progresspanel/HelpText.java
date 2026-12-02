@@ -44,7 +44,7 @@ public final class HelpText {
          .append("<tr><td><b>Default rules</b></td><td>Gear menu. Go back to the built-in level rules.</td></tr></table>");
 
         h.append("<h3>Reading the panel</h3>")
-         .append("<p>The panel has tabs: <b>Level</b> (your level in general and what to work on), <b>Levels by subject</b>, ")
+         .append("<p>The panel has tabs: <b>Level</b> (your level in general and what to work on), <b>Plan</b> (the way from Junior to Specialist: how many more right answers each level needs), <b>Levels by subject</b>, ")
          .append("<b>Counts</b> (the tables <b>Overall</b> and <b>By subject</b>), <b>By month</b> (only rows that have a date) ")
          .append("and, only when there is something to tell you, <b>Notes</b>. The panel stays on the tab you were reading when you reload. ")
          .append("In the count tables, each row shows the number of answers (<code>n</code>), the count of each result, and a coloured bar with the same proportions.</p><ul>")

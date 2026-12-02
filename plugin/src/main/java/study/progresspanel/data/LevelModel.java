@@ -188,6 +188,36 @@ public final class LevelModel {
         return new Placement(status, level, tiers, nextTier, more, weak, tiered, untiered);
     }
 
+    /**
+     * One rung of the plan. rightAnswersNeeded: how many more RIGHT answers at this level would be enough on their
+     * own (best case: every new answer is fully right, so it is a minimum, not a forecast). totalFromNow: the running
+     * total from the lowest level that is not reached up to this one, because a level counts only when every level
+     * below it is reached too.
+     */
+    public record PlanStep(String tier, boolean reached, int answers, double score, int rightAnswersNeeded,
+                           int totalFromNow) {}
+
+    /** The plan from Junior to Specialist: for each level, what is still needed, with a running total. */
+    public static List<PlanStep> plan(Placement placement, Config config) {
+        List<PlanStep> steps = new ArrayList<>();
+        boolean lowerReached = true;
+        int total = 0;
+        for (TierResult tier : placement.tiers()) {
+            double points = tier.score() * tier.answers();
+            double missingPoints = config.passScore() * tier.answers() - points;
+            int forScore = missingPoints <= EPS ? 0 : (int) Math.ceil(missingPoints / (1 - config.passScore()) - EPS);
+            int forCount = Math.max(0, config.minAnswersPerTier() - tier.answers());
+            int needed = Math.max(forScore, forCount);
+            boolean reached = lowerReached && tier.passed();
+            if (!reached) {
+                total += needed;
+            }
+            steps.add(new PlanStep(tier.tier(), reached, tier.answers(), tier.score(), needed, total));
+            lowerReached = reached;
+        }
+        return steps;
+    }
+
     public static Map<String, Placement> placeBySubject(List<ProgressRecord> records, Config config, int maxWeakPoints) {
         Map<String, List<ProgressRecord>> groups = new TreeMap<>();
         for (ProgressRecord record : records) {
