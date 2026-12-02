@@ -7,7 +7,7 @@
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
-        <toolWindow id="Study Progress" anchor="right" icon="/icons/progress.svg"
+        <toolWindow id="Study Progress" anchor="right"
                     factoryClass="study.progresspanel.ProgressToolWindowFactory"/>
     </extensions>
 </idea-plugin>

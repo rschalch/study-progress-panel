@@ -9,6 +9,12 @@ import com.intellij.ui.content.ContentFactory;
 import org.jetbrains.annotations.NotNull;
 
 public final class ProgressToolWindowFactory implements ToolWindowFactory, DumbAware {
+    // The icon is set here, not with icon="..." in plugin.xml: see PanelIcon for why (the IDE's icon cache).
+    @Override
+    public void init(@NotNull ToolWindow toolWindow) {
+        toolWindow.setIcon(PanelIcon.create());
+    }
+
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
         ProgressPanel panel = new ProgressPanel(project);
