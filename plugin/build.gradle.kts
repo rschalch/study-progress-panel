@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "study.progresspanel"
-version = "0.4.1"
+version = "0.4.2"
 
 repositories {
     mavenCentral()
