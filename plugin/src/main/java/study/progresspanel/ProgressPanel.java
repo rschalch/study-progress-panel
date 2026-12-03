@@ -67,7 +67,8 @@ final class ProgressPanel implements Disposable {
 
     /** Everything computed off the UI thread. */
     private record View(Summary summary, LevelModel.Config config, LevelModel.Placement overall,
-                        Map<String, LevelModel.Placement> bySubject, String note, PathModel.Report path) {}
+                        Map<String, LevelModel.Placement> bySubject, String note, PathModel.Report path,
+                        PathModel.Timeline timeline) {}
 
     private final Project project;
     private final PropertiesComponent props = PropertiesComponent.getInstance();
@@ -222,10 +223,13 @@ final class ProgressPanel implements Disposable {
             }
             DirectoryLoader.Result result = DirectoryLoader.load(Path.of(dir), map);
             List<ProgressRecord> records = result.records();
-            Summary summary = new Summary(records, result.errors());
+            boolean hasPlan = !result.catalog().isEmpty();
+            // With a plan, the counts by subject use the subjects of the plan instead of the many section names in the files
+            Summary summary = new Summary(hasPlan ? PathModel.withPlanSubjects(result.catalog(), records) : records, result.errors());
             View view = new View(summary, config, LevelModel.place(records, config, FOCUS_OVERALL),
                     LevelModel.placeBySubject(records, config, FOCUS_PER_SUBJECT), notes.toString().strip(),
-                    result.catalog().isEmpty() ? null : PathModel.compute(result.catalog(), records));
+                    hasPlan ? PathModel.compute(result.catalog(), records) : null,
+                    hasPlan ? PathModel.timeline(result.catalog(), records) : null);
             ApplicationManager.getApplication().invokeLater(() -> {
                 if (!disposed) {
                     show(view);
@@ -278,8 +282,10 @@ final class ProgressPanel implements Disposable {
             JPanel subjects = page();
             JPanel plan = page();
             JPanel path = page();
+            JPanel progress = page();
             if (hasPath) {
                 addPath(view.path(), path);
+                addProgress(view.timeline(), progress);
             } else {
                 addLevels(view, level, subjects);
                 addPlan(view, plan);
@@ -288,6 +294,11 @@ final class ProgressPanel implements Disposable {
             JPanel counts = page();
             counts.add(text(summary.totalRecords + " answers counted. Counts are not grades: "
                     + "the official score comes only from a measurement session."));
+            if (hasPath) {
+                counts.add(Box.createVerticalStrut(4));
+                counts.add(text("The subjects are the ones of the plan. Answers whose question is not in the plan (step-back "
+                        + "questions, other practice) are listed under \"" + PathModel.OUTSIDE + "\"."));
+            }
             counts.add(Box.createVerticalStrut(6));
             counts.add(legend());
             counts.add(block("Overall", tableBlock(table("", Map.of("all subjects", summary.overall)))));
@@ -314,6 +325,7 @@ final class ProgressPanel implements Disposable {
             JBTabbedPane pane = new JBTabbedPane();
             if (hasPath) {
                 pane.addTab("Path", scrolled(path));
+                pane.addTab("Progress", scrolled(progress));
             } else {
                 pane.addTab("Level", scrolled(level));
                 pane.addTab("Plan", scrolled(plan));
@@ -401,6 +413,30 @@ final class ProgressPanel implements Disposable {
             page.add(block("To redo: asked, the latest attempt did not pass (level being worked on)", tableBlock(plainTable(
                     new String[]{"subject", "level", "result", "question"}, open))));
         }
+    }
+
+    private void addProgress(PathModel.Timeline timeline, JPanel page) {
+        page.add(text("Questions done per subject as of the end of each month: how the Path tab grew over time. The last column "
+                + "is today. Answers with no date cannot be placed in time: they have their own first column and are counted in "
+                + "every later column as if they came first. New answers carry a date, so the months fill in from now on."));
+        page.add(Box.createVerticalStrut(6));
+        List<String> columns = new ArrayList<>();
+        columns.add("subject");
+        columns.add("last answer");
+        for (String period : timeline.periods()) {
+            columns.add(period.isEmpty() ? "undated" : period);
+        }
+        columns.add("of");
+        List<Object[]> rows = new ArrayList<>();
+        for (PathModel.TimelineRow row : timeline.rows()) {
+            List<Object> line = new ArrayList<>();
+            line.add(row.subject());
+            line.add(row.lastAnswer().isEmpty() ? "-" : row.lastAnswer());
+            line.addAll(row.done());
+            line.add(row.total());
+            rows.add(line.toArray());
+        }
+        page.add(block("Questions done, by subject and month", tableBlock(plainTable(columns.toArray(new String[0]), rows))));
     }
 
     // ---------- levels ----------

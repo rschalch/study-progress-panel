@@ -138,4 +138,43 @@ class PathModelTest {
         assertEquals("junior", result.records().get(0).level(), "the catalog is also a level file for old answers");
         assertTrue(result.errors().isEmpty());
     }
+
+    private static ProgressRecord dated(String id, String result, String date) {
+        return new ProgressRecord("", "", id, date, "", result, result, "", "", "", "");
+    }
+
+    @Test
+    void theTimelineCountsQuestionsDoneAsOfEachMonth() {
+        List<Catalog.Slot> catalog = List.of(slot("S", "junior", "A1"), slot("S", "junior", "A2", "A2b"), slot("S", "junior", "A3"));
+        List<ProgressRecord> records = List.of(dated("A1", "right", ""), dated("A2", "wrong", "2026-11-02"),
+                dated("A2b", "right", "2026-12-03"), dated("A3", "right_with_note", "2026-12-05"));
+        PathModel.Timeline timeline = PathModel.timeline(catalog, records);
+        assertEquals(List.of("", "2026-11", "2026-12"), timeline.periods());
+        PathModel.TimelineRow row = timeline.rows().get(0);
+        assertEquals(List.of(1, 1, 3), row.done(), "undated A1 counts everywhere; A2 only after its redo; A3 in December");
+        assertEquals(3, row.total());
+        assertEquals("2026-12-05", row.lastAnswer());
+    }
+
+    @Test
+    void withoutAnyDateOnlyTheUndatedColumnExistsAndOtherAnswersAreIgnored() {
+        List<Catalog.Slot> catalog = List.of(slot("S", "junior", "A1"), slot("S", "junior", "A2"));
+        List<ProgressRecord> records = List.of(dated("A1", "right", ""), dated("Z9", "right", "2026-11-02"));
+        PathModel.Timeline timeline = PathModel.timeline(catalog, records);
+        assertEquals(List.of(""), timeline.periods(), "a dated answer outside the plan adds no month");
+        assertEquals(List.of(1), timeline.rows().get(0).done());
+        assertEquals("", timeline.rows().get(0).lastAnswer());
+    }
+
+    @Test
+    void answersTakeTheSubjectOfTheirPlanQuestionOrFallUnderOutside() {
+        List<Catalog.Slot> catalog = List.of(slot("Django", "junior", "D1", "D1b"), slot("AWS", "junior", "W1"));
+        List<ProgressRecord> records = List.of(answer("D1", "wrong"), answer("D1b", "right"), answer("W1", "right"), answer("Z9", "right"));
+        List<ProgressRecord> shown = PathModel.withPlanSubjects(catalog, records);
+        assertEquals("Django", shown.get(0).subject());
+        assertEquals("Django", shown.get(1).subject(), "a redo belongs to the subject of its question");
+        assertEquals("AWS", shown.get(2).subject());
+        assertEquals(PathModel.OUTSIDE, shown.get(3).subject(), "nothing is guessed from a question that is not in the plan");
+        assertEquals(4, shown.size());
+    }
 }

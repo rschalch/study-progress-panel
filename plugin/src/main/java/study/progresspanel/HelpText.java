@@ -96,7 +96,7 @@ public final class HelpText {
          .append("<p><b>Path (a plan of fixed questions).</b> If a Markdown file in the folder holds a table with the columns ")
          .append("<code>Nº</code>, <code>ID</code>, <code>Nível</code> and <code>Matéria</code> (and optionally <code>Pergunta</code> ")
          .append("and <code>Refeitas</code>, the IDs that redo the same question, the last one is the latest), each row is one fixed question. ")
-         .append("The panel then shows a <b>Path</b> tab instead of Level, Plan and Levels by subject: for each subject and level, how many ")
+         .append("The panel then shows a <b>Path</b> tab instead of Level, Plan and Levels by subject, and a <b>Progress</b> tab with the questions done per subject at the end of each month (answers without a date have their own column, counted first). The <b>Counts</b> tab then groups answers by the subjects of the plan, with the answers whose question is not in the plan under \"Outside the plan\". The Path tab: for each subject and level, how many ")
          .append("of its questions are answered right (the latest attempt must be right or right with note). A level is complete when all its ")
          .append("questions count in a subject, and the overall level is the lowest level that every subject completed. ")
          .append("Answers are matched to the plan by ID; questions that are not in the plan add nothing.</p>");

@@ -19,5 +19,15 @@ public final class PathCli {
             System.out.println(line + "  level=" + row.level() + " working=" + row.working());
         }
         System.out.println("open questions: " + report.open().size());
+        PathModel.Timeline timeline = PathModel.timeline(result.catalog(), result.records());
+        System.out.println("progress periods: " + timeline.periods().stream().map(p -> p.isEmpty() ? "undated" : p).toList());
+        for (PathModel.TimelineRow row : timeline.rows()) {
+            System.out.printf("%-28s last=%-10s done=%s of %d%n", row.subject(), row.lastAnswer().isEmpty() ? "-" : row.lastAnswer(), row.done(), row.total());
+        }
+        java.util.Map<String, Integer> bySubject = new java.util.TreeMap<>();
+        for (ProgressRecord r : PathModel.withPlanSubjects(result.catalog(), result.records())) {
+            bySubject.merge(r.subject(), 1, Integer::sum);
+        }
+        System.out.println("answers by subject: " + bySubject);
     }
 }
