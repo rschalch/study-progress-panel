@@ -55,7 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /** The Study Progress tool window: pick a folder, see your level and counts by subject and by month. */
-final class ProgressPanel extends JPanel implements Disposable {
+final class ProgressPanel implements Disposable {
     private static final String KEY_DIR = "study.progresspanel.directory";
     private static final String KEY_MAP = "study.progresspanel.subjectMap";
     private static final String KEY_LEVELS = "study.progresspanel.levelRules";
@@ -76,15 +76,17 @@ final class ProgressPanel extends JPanel implements Disposable {
     private final JPanel body = new JPanel(new BorderLayout());
     private JBTabbedPane tabs;
     private volatile boolean disposed;
+    // The component shown in the tool window. This class is NOT a component itself: nothing of this plugin should be an
+    // object of the IDE's Swing tree (see UiCleanup).
+    private final JPanel root = new JPanel(new BorderLayout());
 
     ProgressPanel(Project project) {
-        super(new BorderLayout());
         this.project = project;
 
         // No buttons here: the actions are one IDE toolbar at the top left (see toolbarActions()); the panel only
         // shows where the data comes from.
         ActionToolbar toolbar = ActionManager.getInstance().createActionToolbar("StudyProgressPanel", toolbarActions(), true);
-        toolbar.setTargetComponent(this);
+        toolbar.setTargetComponent(root);
         JPanel labels = new JPanel(new GridLayout(0, 1)); // one label per row; long paths get "..." instead of overflowing
         labels.setBorder(BorderFactory.createEmptyBorder(2, 10, 6, 10));
         detailLabel.setForeground(JBColor.GRAY);
@@ -93,10 +95,14 @@ final class ProgressPanel extends JPanel implements Disposable {
         JPanel top = new JPanel(new BorderLayout());
         top.add(toolbar.getComponent(), BorderLayout.NORTH);
         top.add(labels, BorderLayout.CENTER);
-        add(top, BorderLayout.NORTH);
+        root.add(top, BorderLayout.NORTH);
 
-        add(body, BorderLayout.CENTER);
+        root.add(body, BorderLayout.CENTER);
         reload();
+    }
+
+    JComponent component() {
+        return root;
     }
 
     /**
@@ -137,12 +143,11 @@ final class ProgressPanel extends JPanel implements Disposable {
         Runnable cleanup = () -> {
             KeyboardFocusManager focus = KeyboardFocusManager.getCurrentKeyboardFocusManager();
             Component owner = focus.getFocusOwner();
-            if (owner != null && SwingUtilities.isDescendingFrom(owner, this)) {
+            if (owner != null && SwingUtilities.isDescendingFrom(owner, root)) {
                 focus.clearFocusOwner();
             }
-            body.removeAll();
             tabs = null;
-            removeAll();
+            UiCleanup.strip(root); // takes the whole tree apart, see UiCleanup
         };
         if (SwingUtilities.isEventDispatchThread()) {
             cleanup.run();
@@ -249,7 +254,7 @@ final class ProgressPanel extends JPanel implements Disposable {
 
     private void show(View view) {
         String selected = tabs == null || tabs.getSelectedIndex() < 0 ? null : tabs.getTitleAt(tabs.getSelectedIndex());
-        body.removeAll();
+        UiCleanup.strip(body); // not just removeAll(): the old pane may still be held by the JDK (see UiCleanup)
         tabs = null;
         if (view == null) {
             // text on top, the button right under it (a BorderLayout keeps both at the top; a plain BoxLayout

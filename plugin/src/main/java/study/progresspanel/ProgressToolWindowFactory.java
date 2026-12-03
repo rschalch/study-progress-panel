@@ -18,7 +18,7 @@ public final class ProgressToolWindowFactory implements ToolWindowFactory, DumbA
     @Override
     public void createToolWindowContent(@NotNull Project project, @NotNull ToolWindow toolWindow) {
         ProgressPanel panel = new ProgressPanel(project);
-        Content content = ContentFactory.getInstance().createContent(panel, "", false);
+        Content content = ContentFactory.getInstance().createContent(panel.component(), "", false);
         content.setDisposer(panel);
         toolWindow.getContentManager().addContent(content);
     }
